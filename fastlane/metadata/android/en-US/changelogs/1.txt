@@ -1,0 +1,7 @@
+Initial release of ShizuPulse (v1.0.0):
+- One-tap power and performance profiles via Shizuku UserService
+- Live battery, thermal, memory, and CPU clock telemetry
+- Granular system, display, freezer, and root cpufreq tweaks
+- Per-app Game Mode and Standby Bucket tuner
+- Material You 3 Light Theme and Obsidian Dark Theme
+- Custom profile JSON import/export and Auto Battery Saver

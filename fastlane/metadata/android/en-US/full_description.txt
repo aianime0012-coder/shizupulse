@@ -1,0 +1,12 @@
+ShizuPulse is an open-source Android performance and power profile manager powered by Shizuku.
+
+Features:
+- One-tap Power Profiles: Eco Whisper, Balanced Daily, Performance Pro, Turbo Gaming, and custom user-saved profiles.
+- Original State Snapshot: Automatically captures your device defaults before the first tweak so you can restore them anytime.
+- Granular System Tweaks: Battery Saver, Fixed Performance Mode (Android 11+), Adaptive Battery, panel-aware Refresh Rate caps, UI Animation Scales, Cached Apps Freezer (Android 12+), and Screen Timeout.
+- Root (UID 0) Extras: When Shizuku runs with root privileges, tune CPU scaling governors and per-cluster max clock ceilings directly.
+- Per-App Power Tuner: Configure Android Game Mode and App Standby Buckets per installed app.
+- Live Telemetry & Console: Monitor battery level, temperature, thermal status, RAM, and live CPU core frequencies, plus inspect every shell command executed.
+- Material You 3 Light Theme & Obsidian Dark Theme, Auto Battery Saver threshold, and JSON profile export/import.
+
+Requires Shizuku (started via Wireless Debugging, ADB, or Root).

@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Soft neon glow halo behind pulse ring -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M29,40 A28,28 0 0,1 74,34 M79,68 A28,28 0 0,1 34,74"
+        android:strokeAlpha="0.28"
+        android:strokeColor="#00E5A3"
+        android:strokeLineCap="round"
+        android:strokeWidth="5.5" />
+
+    <!-- Segmented Neon Pulse Arcs (safe-zone: radius 28 around 54,54 -> 26..82) -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M29,40 A28,28 0 0,1 74,34"
+        android:strokeColor="#38BDF8"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.6" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M79,68 A28,28 0 0,1 34,74"
+        android:strokeColor="#00E5A3"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.6" />
+
+    <!-- Pulse nodes -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M74,34m-2.4,0a2.4,2.4 0,1 1,4.8 0a2.4,2.4 0,1 1,-4.8 0" />
+    <path
+        android:fillColor="#00E5A3"
+        android:pathData="M34,74m-2.4,0a2.4,2.4 0,1 1,4.8 0a2.4,2.4 0,1 1,-4.8 0" />
+
+    <!-- Outer bolt glow -->
+    <path
+        android:fillAlpha="0.22"
+        android:fillColor="#00E5A3"
+        android:pathData="M60.5,27 L39.5,56.5 L53,56.5 L47.5,81 L68.5,51.5 L55,51.5 Z" />
+
+    <!-- Main Neon Pulse Bolt with Emerald -> Cyan gradient -->
+    <path android:pathData="M59.5,29 L41,55.5 L53.2,55.5 L48.5,79 L67,52.5 L54.8,52.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="65"
+                android:endY="78"
+                android:startX="43"
+                android:startY="30"
+                android:type="linear">
+                <item
+                    android:color="#38BDF8"
+                    android:offset="0" />
+                <item
+                    android:color="#00E5A3"
+                    android:offset="0.55" />
+                <item
+                    android:color="#5CFFC9"
+                    android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Crisp specular highlight facet -->
+    <path
+        android:fillAlpha="0.45"
+        android:fillColor="#FFFFFF"
+        android:pathData="M59.5,29 L41,55.5 L47.2,55.5 L57.2,37.8 Z" />
+</vector>
