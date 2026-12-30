@@ -5,7 +5,7 @@
 ## Features
 
 - **Shizuku Privileged UserService (`IShizuShellService.aidl`)**:
-  - Uses Shizuku v13 `UserServiceArgs` + `bindUserService` (UID 2000 ADB shell, or UID 0 if Shizuku runs as root).
+  - Uses Shizuku v13 `UserServiceArgs` + `bindUserService` (UID 2000 ADB shell, or UID 0 if Shizuku runs as root) with bind timeout retry and automatic `ShizukuRemoteProcess` fallback (compatible with Shizuku, Shizuku-Next, Porter, and Stellar across Android 8–17).
   - Real-time status, permission request flow, and full shell command audit log.
 - **One-Tap Power & Performance Profiles**:
   - **Eco Whisper**: Battery saver ON, 60 Hz cap, 0.5x animations, Cached Apps Freezer ON, 30s timeout.
@@ -21,6 +21,8 @@
   - Search installed user apps, set **Android Game Mode** (`cmd game mode`), and restrict/prioritize **App Standby Buckets** (`am set-standby-bucket` + `cmd appops`).
 - **Live Device Telemetry**:
   - Battery charge %, temperature (°C), charging source, thermal throttling status (`dumpsys thermalservice`), RAM usage (`/proc/meminfo`), and live CPU core frequencies.
+- **Localization & Themes**:
+  - Material You 3 Light Theme & Obsidian Dark Theme, Auto Battery Saver threshold, JSON profile export/import, and **English + Portuguese (Brazil / `pt-BR`)** UI translations.
 
 ## Project Structure
 
@@ -30,11 +32,11 @@
 - `app/src/main/java/com/shizu/power/engine/` — `TweakCommandBuilder` (command generation + parsers) & `ShizuEngine`
 - `app/src/main/java/com/shizu/power/data/` — `ProfileRepository` & `PowerProfileCodec`
 - `app/src/main/java/com/shizu/power/ui/` — `ShizuViewModel`, Material 3 light/dark/system themes, and 5 Compose screens (`Profiles`, `Tweaks`, `Apps`, `Logs`, `Settings`)
-- `app/src/test/java/com/shizu/power/` — JVM unit tests (`TweakCommandBuilderTest`, `PowerProfileCodecTest`)
+- `app/src/test/java/com/shizu/power/` — JVM unit tests (`TweakCommandBuilderTest`, `PowerProfileCodecTest`, `ShizukuConnectionStateTest`)
 
-## Building & Running
+## Downloading & Building
 
-1. Open the cloned repository in **Android Studio** (Ladybug or newer) with JDK 17 and Android SDK 35.
+1. Download signed APKs from **[GitHub Releases](https://github.com/aianime0012-coder/shizupulse/releases)** or open the cloned repository in **Android Studio** (Ladybug or newer) with JDK 17 and Android SDK 35.
 2. Sync Gradle and build/install the debug APK (`Build > Build APK(s)` or `./gradlew assembleDebug`).
 3. On your Android device (Android 8.0+ / API 26+):
    - Install and start **Shizuku** (via Wireless Debugging or `adb`).
