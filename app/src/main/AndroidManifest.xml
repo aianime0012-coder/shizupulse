@@ -2,8 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Required for Shizuku API access -->
-    <uses-permission android:name="moe.shizuku.manager.permission.API" />
+    <!-- Required for Shizuku / Porter / Stellar API access -->
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
 
     <!-- Required to list user-installed apps for per-app Game Mode and Standby Bucket tuning -->
     <uses-permission
@@ -12,12 +12,15 @@
 
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
+        <package android:name="eu.darken.porter" />
+        <package android:name="roro.stellar.manager" />
     </queries>
 
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Shizu">

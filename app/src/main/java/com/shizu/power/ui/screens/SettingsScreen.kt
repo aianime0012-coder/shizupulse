@@ -12,12 +12,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteForever
@@ -51,9 +54,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shizu.power.BuildConfig
+import com.shizu.power.R
 import com.shizu.power.data.PowerProfileCodec
 import com.shizu.power.ui.ShizuUiState
 import com.shizu.power.ui.components.ShizuPulseLogo
@@ -64,9 +69,11 @@ import com.shizu.power.ui.theme.ShizuColors
 fun SettingsScreen(
     state: ShizuUiState,
     darkTheme: Boolean,
+    appLanguage: String,
     autoBatterySaver: Boolean,
     autoBatteryThreshold: Int,
     onThemeToggle: (Boolean) -> Unit,
+    onLanguageChange: (String) -> Unit,
     onAutoBatterySaverToggle: (Boolean) -> Unit,
     onAutoBatteryThresholdChange: (Int) -> Unit,
     onExportProfiles: (String) -> Unit,
@@ -90,12 +97,12 @@ fun SettingsScreen(
         item {
             Column {
                 Text(
-                    text = "Settings",
+                    text = stringResource(R.string.settings_title),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
                 Text(
-                    text = "Appearance, automation & profile backups",
+                    text = stringResource(R.string.settings_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -104,7 +111,7 @@ fun SettingsScreen(
 
         item {
             SettingsCard(
-                title = "Appearance & Automation",
+                title = stringResource(R.string.section_appearance),
                 icon = Icons.Rounded.Palette,
                 accent = MaterialTheme.colorScheme.primary,
             ) {
@@ -119,13 +126,15 @@ fun SettingsScreen(
                             .padding(end = 12.dp),
                     ) {
                         Text(
-                            text = "Dark Theme",
+                            text = stringResource(R.string.setting_dark_theme_title),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = if (darkTheme) "Obsidian dark mode active" else "Material You light mode active",
+                            text = stringResource(
+                                if (darkTheme) R.string.setting_dark_theme_on else R.string.setting_dark_theme_off
+                            ),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -142,6 +151,44 @@ fun SettingsScreen(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.setting_language_title),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.setting_language_sub),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    val languages = listOf(
+                        "" to stringResource(R.string.lang_system),
+                        "en" to stringResource(R.string.lang_english),
+                        "pt-BR" to stringResource(R.string.lang_pt_br),
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        languages.forEach { (tag, label) ->
+                            FilterChip(
+                                selected = appLanguage == tag,
+                                onClick = { onLanguageChange(tag) },
+                                shape = RoundedCornerShape(10.dp),
+                                label = { Text(label) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                ),
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -153,13 +200,13 @@ fun SettingsScreen(
                             .padding(end = 12.dp),
                     ) {
                         Text(
-                            text = "Auto Battery Saver",
+                            text = stringResource(R.string.setting_auto_saver_title),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "Auto-apply Eco Whisper at ≤ $autoBatteryThreshold% battery",
+                            text = stringResource(R.string.setting_auto_saver_sub, autoBatteryThreshold),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -198,12 +245,12 @@ fun SettingsScreen(
 
         item {
             SettingsCard(
-                title = "Profile Backup & Transfer",
+                title = stringResource(R.string.section_backup),
                 icon = Icons.Rounded.UploadFile,
                 accent = MaterialTheme.colorScheme.secondary,
             ) {
                 Text(
-                    text = "${customProfiles.size} custom profile(s) saved locally",
+                    text = stringResource(R.string.backup_count, customProfiles.size),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -220,7 +267,7 @@ fun SettingsScreen(
                     ) {
                         Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Export JSON")
+                        Text(stringResource(R.string.action_export_json))
                     }
                     OutlinedButton(
                         onClick = onImportProfilesFromFile,
@@ -229,7 +276,7 @@ fun SettingsScreen(
                     ) {
                         Icon(Icons.Rounded.FileOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Open File")
+                        Text(stringResource(R.string.action_open_file))
                     }
                 }
 
@@ -238,19 +285,19 @@ fun SettingsScreen(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("Paste Profile JSON")
+                    Text(stringResource(R.string.action_paste_json))
                 }
 
                 if (customProfiles.isNotEmpty()) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
                     TextButton(
                         onClick = { showClearDialog = true },
-                        colors = ButtonDefaults.textButtonColors(contentColor = ShizuColors.Rose),
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Icon(Icons.Rounded.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Delete All Custom Profiles")
+                        Text(stringResource(R.string.action_delete_all_custom))
                     }
                 }
             }
@@ -258,7 +305,7 @@ fun SettingsScreen(
 
         item {
             SettingsCard(
-                title = "About ShizuPulse",
+                title = stringResource(R.string.section_about),
                 icon = Icons.Rounded.Info,
                 accent = MaterialTheme.colorScheme.tertiary,
             ) {
@@ -269,7 +316,7 @@ fun SettingsScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "ShizuPulse · Power & Tuning Engine",
+                            text = stringResource(R.string.about_title),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -283,7 +330,7 @@ fun SettingsScreen(
                     ShizuPulseLogo(
                         size = 36.dp,
                         cornerRadius = 10.dp,
-                        borderColor = ShizuColors.Violet.copy(alpha = 0.5f),
+                        borderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f),
                     )
                 }
             }
@@ -294,11 +341,15 @@ fun SettingsScreen(
         val json = remember(customProfiles) { PowerProfileCodec.encodeProfiles(customProfiles) }
         AlertDialog(
             onDismissRequest = { showExportDialog = false },
-            title = { Text("Export Custom Profiles") },
+            modifier = Modifier.imePadding(),
+            title = { Text(stringResource(R.string.dialog_export_title)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Text(
-                        text = "Copy this JSON to back up or share your custom profiles:",
+                        text = stringResource(R.string.dialog_export_body),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -319,12 +370,12 @@ fun SettingsScreen(
                         showExportDialog = false
                     },
                 ) {
-                    Text("Copy JSON")
+                    Text(stringResource(R.string.action_copy_json))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showExportDialog = false }) {
-                    Text("Close")
+                    Text(stringResource(R.string.action_close))
                 }
             },
         )
@@ -333,11 +384,15 @@ fun SettingsScreen(
     if (showImportDialog) {
         AlertDialog(
             onDismissRequest = { showImportDialog = false },
-            title = { Text("Paste Profile JSON") },
+            modifier = Modifier.imePadding(),
+            title = { Text(stringResource(R.string.dialog_import_title)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Text(
-                        text = "Paste previously exported Shizu profile JSON:",
+                        text = stringResource(R.string.dialog_import_body),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -359,12 +414,12 @@ fun SettingsScreen(
                         showImportDialog = false
                     },
                 ) {
-                    Text("Import")
+                    Text(stringResource(R.string.action_import))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showImportDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             },
         )
@@ -373,8 +428,12 @@ fun SettingsScreen(
     if (showClearDialog) {
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
-            title = { Text("Delete All Custom Profiles?") },
-            text = { Text("Built-in presets will remain, but all ${customProfiles.size} custom profile(s) will be removed.") },
+            title = { Text(stringResource(R.string.dialog_clear_title)) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(stringResource(R.string.dialog_clear_body, customProfiles.size))
+                }
+            },
             confirmButton = {
                 Button(
                     onClick = {
@@ -382,16 +441,16 @@ fun SettingsScreen(
                         showClearDialog = false
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = ShizuColors.Rose,
-                        contentColor = Color.White,
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
                     ),
                 ) {
-                    Text("Delete All")
+                    Text(stringResource(R.string.action_delete_all))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showClearDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             },
         )

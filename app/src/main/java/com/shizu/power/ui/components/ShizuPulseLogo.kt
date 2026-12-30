@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.shizu.power.R
@@ -48,7 +49,7 @@ fun ShizuPulseLogo(
             )
             Image(
                 painter = painterResource(id = R.drawable.ic_launcher_foreground),
-                contentDescription = "ShizuPulse logo",
+                contentDescription = stringResource(R.string.app_name),
                 modifier = Modifier
                     .fillMaxSize()
                     .scale(1.38f),

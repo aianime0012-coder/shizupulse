@@ -48,11 +48,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.shizu.power.R
 import com.shizu.power.model.FreezerMode
 import com.shizu.power.ui.ShizuUiState
+import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -99,12 +103,12 @@ fun TweaksScreen(
                         .padding(end = 8.dp),
                 ) {
                     Text(
-                        text = "System Tweaks",
+                        text = stringResource(R.string.tweaks_title),
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
-                        text = "Live kernel & system properties via Shizuku",
+                        text = stringResource(R.string.tweaks_subtitle),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -118,51 +122,75 @@ fun TweaksScreen(
                 ) {
                     Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Sync", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.action_sync), style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
 
         item {
             TweakSectionCard(
-                title = "Power & Thermal Policy",
+                title = stringResource(R.string.section_power_thermal),
                 icon = Icons.Rounded.BatterySaver,
                 accent = primary,
             ) {
                 ToggleRow(
-                    title = "Battery Saver Mode",
-                    subtitle = "Throttles background jobs & standby power",
+                    title = stringResource(R.string.tweak_battery_saver_title),
+                    subtitle = stringResource(R.string.tweak_battery_saver_sub),
                     checked = tweaks.batterySaverEnabled,
                     enabled = enabled,
                     onCheckedChange = onSetBatterySaver,
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                 ToggleRow(
-                    title = "Fixed Performance Mode",
-                    subtitle = if (caps.fixedPerformanceSupported) {
-                        "Android 11+ · Locks sustained CPU/GPU ceiling"
-                    } else {
-                        "Not supported by this device's Power HAL"
-                    },
+                    title = stringResource(R.string.tweak_fixed_perf_title),
+                    subtitle = stringResource(
+                        if (caps.fixedPerformanceSupported) R.string.tweak_fixed_perf_supported
+                        else R.string.tweak_fixed_perf_unsupported
+                    ),
                     checked = tweaks.fixedPerformanceMode,
                     enabled = enabled && caps.fixedPerformanceSupported,
                     onCheckedChange = onSetFixedPerformance,
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                 ToggleRow(
-                    title = "Adaptive Battery",
-                    subtitle = "AI standby prediction for background apps",
+                    title = stringResource(R.string.tweak_adaptive_battery_title),
+                    subtitle = stringResource(R.string.tweak_adaptive_battery_sub),
                     checked = tweaks.adaptiveBattery,
                     enabled = enabled,
                     onCheckedChange = onSetAdaptiveBattery,
                 )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(11.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.tweak_thermal_bms_note_title),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(R.string.tweak_thermal_bms_note_body),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         }
 
         if (isRootShell && caps.cpuPolicies.isNotEmpty()) {
             item {
                 TweakSectionCard(
-                    title = "CPU Governor & Clock Cap",
+                    title = stringResource(R.string.section_cpu),
                     icon = Icons.Rounded.Speed,
                     accent = secondary,
                 ) {
@@ -185,7 +213,7 @@ fun TweaksScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                     ) {
                                         Text(
-                                            text = "Cluster CPU ${policy.affectedCpus.replace(" ", ",")}",
+                                            text = stringResource(R.string.cpu_cluster, policy.affectedCpus.replace(" ", ",")),
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.onSurface,
                                         )
@@ -202,7 +230,7 @@ fun TweaksScreen(
                                             .height(5.dp)
                                             .clip(CircleShape),
                                         color = secondary,
-                                        trackColor = MaterialTheme.colorScheme.background,
+                                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     )
                                 }
                             }
@@ -210,7 +238,7 @@ fun TweaksScreen(
                     }
 
                     Text(
-                        text = "Scaling Governor",
+                        text = stringResource(R.string.cpu_scaling_gov),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -230,20 +258,22 @@ fun TweaksScreen(
                     }
 
                     Text(
-                        text = "Max Clock Ceiling",
+                        text = stringResource(R.string.cpu_max_ceiling),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     val percents = listOf(60, 75, 85, 100)
                     val activePct = primaryPolicy.maxFreqPercent
+                    val closestPct = percents.minByOrNull { kotlin.math.abs(activePct - it) }
+                        ?.takeIf { kotlin.math.abs(activePct - it) <= 6 }
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         percents.forEach { pct ->
                             ShizuChoiceChip(
-                                label = if (pct == 100) "100% (Max)" else "$pct%",
-                                selected = kotlin.math.abs(activePct - pct) <= 6,
+                                label = if (pct == 100) stringResource(R.string.cpu_max_100) else "$pct%",
+                                selected = closestPct == pct,
                                 accent = secondary,
                                 enabled = enabled,
                                 onClick = { onSetCpuMaxFreqPercent(pct) },
@@ -256,34 +286,43 @@ fun TweaksScreen(
 
         item {
             TweakSectionCard(
-                title = "Display Refresh Rate",
+                title = stringResource(R.string.section_display),
                 icon = Icons.Rounded.DisplaySettings,
                 accent = secondary,
             ) {
                 val maxHz = caps.maxSupportedRefreshRateHz
                 val subtitle = if (maxHz != null) {
-                    "Detected panel modes: ${caps.supportedRefreshRatesHz.joinToString(", ") { "${it} Hz" }}"
+                    stringResource(
+                        R.string.display_detected_modes,
+                        caps.supportedRefreshRatesHz.joinToString(", ") { "${it} Hz" }
+                    )
                 } else {
-                    "Force peak or locked refresh rate (panel dependent)"
+                    stringResource(R.string.display_fallback_sub)
                 }
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                val autoLabel = stringResource(R.string.hz_auto)
+                val cap60Label = stringResource(R.string.hz_60_cap)
+                val peak90Label = stringResource(R.string.hz_90_peak)
+                val peak120Label = stringResource(R.string.hz_120_peak)
+                val lock120Label = stringResource(R.string.hz_120_lock)
+                val peak144Label = stringResource(R.string.hz_144_peak)
                 val allOptions: List<Triple<String, Float?, Float?>> = buildList {
-                    add(Triple("Auto", null, null))
-                    add(Triple("60 Hz Cap", 60f, null))
+                    add(Triple(autoLabel, null, null))
+                    add(Triple(cap60Label, 60f, null))
                     val supported = caps.supportedRefreshRatesHz
-                    if (supported.isEmpty() || supported.any { it >= 90 }) {
-                        add(Triple("90 Hz Peak", 90f, null))
+                    if (supported.isEmpty() || supported.any { kotlin.math.abs(it - 90) <= 2 }) {
+                        add(Triple(peak90Label, 90f, null))
                     }
-                    if (supported.isEmpty() || supported.any { it >= 120 }) {
-                        add(Triple("120 Hz Peak", 120f, null))
-                        add(Triple("120 Hz Lock", 120f, 120f))
+                    if (supported.isEmpty() || supported.any { kotlin.math.abs(it - 120) <= 2 }) {
+                        add(Triple(peak120Label, 120f, null))
+                        add(Triple(lock120Label, 120f, 120f))
                     }
-                    if (supported.any { it >= 144 }) {
-                        add(Triple("144 Hz Peak", 144f, null))
+                    if (supported.any { kotlin.math.abs(it - 144) <= 2 }) {
+                        add(Triple(peak144Label, 144f, null))
                     }
                 }
                 FlowRow(
@@ -291,10 +330,13 @@ fun TweaksScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     allOptions.forEach { (label, peak, min) ->
-                        val selected = tweaks.peakRefreshRateHz == peak && tweaks.minRefreshRateHz == min
+                        val peakMatch = (tweaks.peakRefreshRateHz == null && peak == null) ||
+                            (tweaks.peakRefreshRateHz != null && peak != null && kotlin.math.abs(tweaks.peakRefreshRateHz - peak) < 1.5f)
+                        val minMatch = (tweaks.minRefreshRateHz == null && min == null) ||
+                            (tweaks.minRefreshRateHz != null && min != null && kotlin.math.abs(tweaks.minRefreshRateHz - min) < 1.5f)
                         ShizuChoiceChip(
                             label = label,
-                            selected = selected,
+                            selected = peakMatch && minMatch,
                             accent = secondary,
                             enabled = enabled,
                             onClick = { onSetRefreshRate(peak, min) },
@@ -306,22 +348,27 @@ fun TweaksScreen(
 
         item {
             TweakSectionCard(
-                title = "UI Animation Speed",
+                title = stringResource(R.string.section_animations),
                 icon = Icons.Rounded.Animation,
                 accent = tertiary,
             ) {
                 Text(
-                    text = "Window, transition, and animator duration scales",
+                    text = stringResource(R.string.animations_sub),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 val scales = listOf(0f, 0.5f, 1.0f, 1.5f)
+                val activeLocale = Locale.getDefault()
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     scales.forEach { scale ->
-                        val label = if (scale == 0f) "0x (Instant)" else "${scale}x"
+                        val label = if (scale == 0f) {
+                            stringResource(R.string.anim_instant)
+                        } else {
+                            "${String.format(activeLocale, "%.1f", scale)}x"
+                        }
                         ShizuChoiceChip(
                             label = label,
                             selected = kotlin.math.abs(tweaks.animationScale - scale) < 0.05f,
@@ -336,12 +383,12 @@ fun TweaksScreen(
 
         item {
             TweakSectionCard(
-                title = "Memory & Background Apps",
+                title = stringResource(R.string.section_memory),
                 icon = Icons.Rounded.Memory,
                 accent = error,
             ) {
                 Text(
-                    text = "Cached Apps Freezer (Android 12+)",
+                    text = stringResource(R.string.memory_freezer_title),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -350,8 +397,13 @@ fun TweaksScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     FreezerMode.entries.forEach { mode ->
+                        val label = when (mode) {
+                            FreezerMode.DEFAULT -> stringResource(R.string.freezer_default)
+                            FreezerMode.ENABLED -> stringResource(R.string.freezer_enabled)
+                            FreezerMode.DISABLED -> stringResource(R.string.freezer_disabled)
+                        }
                         ShizuChoiceChip(
-                            label = mode.name.lowercase().replaceFirstChar { it.uppercase() },
+                            label = label,
                             selected = tweaks.freezerMode == mode,
                             accent = error,
                             enabled = enabled,
@@ -372,31 +424,37 @@ fun TweaksScreen(
                 ) {
                     Icon(Icons.Rounded.CleaningServices, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Trim Background Processes (am kill-all)", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.action_trim_bg), fontWeight = FontWeight.SemiBold)
                 }
             }
         }
 
         item {
             TweakSectionCard(
-                title = "Screen & Charging",
+                title = stringResource(R.string.section_screen_charging),
                 icon = Icons.Rounded.WbSunny,
                 accent = primary,
             ) {
                 ToggleRow(
-                    title = "Stay Awake While Charging",
-                    subtitle = "Keep display awake on AC/USB/Wireless power",
+                    title = stringResource(R.string.tweak_stay_awake_title),
+                    subtitle = stringResource(R.string.tweak_stay_awake_sub),
                     checked = tweaks.stayAwakeWhileCharging,
                     enabled = enabled,
                     onCheckedChange = onSetStayAwake,
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                 Text(
-                    text = "Screen Off Timeout",
+                    text = stringResource(R.string.tweak_screen_timeout_title),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                val timeouts = listOf(15 to "15s", 30 to "30s", 60 to "1m", 120 to "2m", 300 to "5m")
+                val timeouts = listOf(
+                    15 to stringResource(R.string.timeout_15s),
+                    30 to stringResource(R.string.timeout_30s),
+                    60 to stringResource(R.string.timeout_1m),
+                    120 to stringResource(R.string.timeout_2m),
+                    300 to stringResource(R.string.timeout_5m),
+                )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -509,6 +567,17 @@ private fun ShizuChoiceChip(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
+    val isLight = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    val chipContainer = if (isLight) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        accent.copy(alpha = 0.16f)
+    }
+    val chipLabel = if (isLight) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        accent
+    }
     FilterChip(
         selected = selected,
         onClick = onClick,
@@ -516,8 +585,8 @@ private fun ShizuChoiceChip(
         shape = RoundedCornerShape(11.dp),
         label = { Text(label, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal) },
         colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = accent.copy(alpha = 0.16f),
-            selectedLabelColor = accent,
+            selectedContainerColor = chipContainer,
+            selectedLabelColor = chipLabel,
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),

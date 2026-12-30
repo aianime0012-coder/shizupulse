@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.os.Process
 import androidx.annotation.Keep
 import com.shizu.power.IShizuShellService
+import java.io.InputStream
 import java.util.concurrent.TimeUnit
 import kotlin.system.exitProcess
 
@@ -39,43 +40,45 @@ class ShizukuShellService : IShizuShellService.Stub {
             return bundle
         }
 
+        var process: java.lang.Process? = null
         return try {
-            val process = ProcessBuilder("sh", "-c", cmd).start()
-            val stdoutBuilder = StringBuilder()
-            val stderrBuilder = StringBuilder()
+            val started = ProcessBuilder("sh", "-c", cmd).start()
+            process = started
+            runCatching { started.outputStream.close() }
 
+            val stdoutBuffer = StringBuffer()
+            val stderrBuffer = StringBuffer()
             val outThread = Thread {
-                process.inputStream.bufferedReader().use { reader ->
-                    reader.forEachLine { line -> stdoutBuilder.appendLine(line) }
-                }
+                readBoundedStream(started.inputStream, stdoutBuffer, MAX_OUTPUT_CHARS)
             }
             val errThread = Thread {
-                process.errorStream.bufferedReader().use { reader ->
-                    reader.forEachLine { line -> stderrBuilder.appendLine(line) }
-                }
+                readBoundedStream(started.errorStream, stderrBuffer, MAX_OUTPUT_CHARS)
             }
             outThread.start()
             errThread.start()
 
-            val finished = process.waitFor(COMMAND_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            val finished = started.waitFor(COMMAND_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             if (!finished) {
-                process.destroyForcibly()
+                started.destroyForcibly()
             }
-            outThread.join(1000)
-            errThread.join(1000)
+            outThread.join(1_000)
+            errThread.join(1_000)
+            runCatching { started.inputStream.close() }
+            runCatching { started.errorStream.close() }
 
             val durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt)
-            bundle.putInt(KEY_EXIT_CODE, if (finished) process.exitValue() else -2)
-            bundle.putString(KEY_STDOUT, stdoutBuilder.toString().trimEnd())
+            bundle.putInt(KEY_EXIT_CODE, if (finished) started.exitValue() else -2)
+            bundle.putString(KEY_STDOUT, stdoutBuffer.toString().trimEnd())
             bundle.putString(
                 KEY_STDERR,
-                if (finished) stderrBuilder.toString().trimEnd()
+                if (finished) stderrBuffer.toString().trimEnd()
                 else "Command timed out after ${COMMAND_TIMEOUT_SECONDS}s"
             )
             bundle.putInt(KEY_UID, Process.myUid())
             bundle.putLong(KEY_DURATION_MS, durationMs)
             bundle
         } catch (t: Throwable) {
+            runCatching { process?.destroyForcibly() }
             val durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt)
             bundle.putInt(KEY_EXIT_CODE, -1)
             bundle.putString(KEY_STDOUT, "")
@@ -86,6 +89,29 @@ class ShizukuShellService : IShizuShellService.Stub {
         }
     }
 
+    private fun readBoundedStream(stream: InputStream, target: StringBuffer, maxChars: Int) {
+        runCatching {
+            stream.bufferedReader().use { reader ->
+                val buf = CharArray(4096)
+                var truncated = false
+                while (true) {
+                    val count = reader.read(buf)
+                    if (count < 0) break
+                    if (!truncated) {
+                        val remaining = maxChars - target.length
+                        if (remaining > 0) {
+                            target.append(buf, 0, minOf(count, remaining))
+                        }
+                        if (target.length >= maxChars) {
+                            truncated = true
+                            target.append("\n...[truncated]")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     companion object {
         const val KEY_EXIT_CODE = "exitCode"
         const val KEY_STDOUT = "stdout"
@@ -93,5 +119,6 @@ class ShizukuShellService : IShizuShellService.Stub {
         const val KEY_UID = "uid"
         const val KEY_DURATION_MS = "durationMs"
         private const val COMMAND_TIMEOUT_SECONDS = 12L
+        private const val MAX_OUTPUT_CHARS = 128_000
     }
 }

@@ -1,0 +1,266 @@
+<resources>
+    <string name="app_name">ShizuPulse</string>
+    <string name="app_subtitle">MOTOR DE ENERGIA E AJUSTES</string>
+
+    <!-- Abas -->
+    <string name="tab_profiles">Perfis</string>
+    <string name="tab_tweaks">Ajustes</string>
+    <string name="tab_apps">Apps</string>
+    <string name="tab_settings">Configurações</string>
+    <string name="tab_logs">Logs</string>
+    <string name="tab_logs_count">Logs (%1$d)</string>
+
+    <!-- Status e Integração -->
+    <string name="pill_root">ROOT · UID 0</string>
+    <string name="pill_shell">SHELL · UID %1$d</string>
+    <string name="pill_shell_fallback">RESERVA · UID %1$d</string>
+    <string name="pill_authorize">AUTORIZAR</string>
+    <string name="pill_binding">VINCULANDO...</string>
+    <string name="pill_retry">TENTAR</string>
+    <string name="pill_offline">OFFLINE</string>
+
+    <string name="onboarding_authorize_title">Autorizar Shizuku</string>
+    <string name="onboarding_authorize_desc">Toque em Autorizar para que o ShizuPulse aplique ajustes de energia</string>
+    <string name="onboarding_binding_title">Iniciando Serviço Shell...</string>
+    <string name="onboarding_binding_desc">Conectando UserService privilegiado...</string>
+    <string name="onboarding_timeout_title">Tempo Limite do Serviço Shell</string>
+    <string name="onboarding_inactive_title">Serviço Shizuku Inativo</string>
+    <string name="onboarding_inactive_fallback">Inicie o Shizuku via Depuração sem fio ou ADB</string>
+    <string name="action_authorize">Autorizar ShizuPulse</string>
+    <string name="action_open_shizuku">Abrir App Shizuku</string>
+    <string name="action_retry_connection">Tentar Novamente</string>
+    <string name="cd_refresh_shizuku">Atualizar status do Shizuku</string>
+
+    <!-- Telemetria e Perfis -->
+    <string name="telemetry_default_title">Telemetria do Dispositivo</string>
+    <string name="telemetry_standby">Espera</string>
+    <string name="telemetry_reading">Lendo sensores...</string>
+    <string name="telemetry_connect_shizuku">Conectar Shizuku</string>
+    <string name="cd_refresh_telemetry">Atualizar telemetria</string>
+    <string name="metric_battery">Bateria</string>
+    <string name="metric_thermal">Térmica</string>
+    <string name="metric_memory">Memória</string>
+    <string name="metric_of_gb">de %.1f GB</string>
+    <string name="metric_unavailable">Indisponível</string>
+    <string name="cpu_live_clocks">CLOCKS DOS CLUSTERS DE CPU AO VIVO</string>
+    <string name="cpu_peak_mhz">Pico %1$d MHz</string>
+
+    <string name="profiles_title">Perfis de Energia</string>
+    <string name="profiles_subtitle">Predefinições de desempenho e bateria com um toque</string>
+    <string name="cd_restore_snapshot">Restaurar configurações originais</string>
+    <string name="action_save">Salvar</string>
+    <string name="cd_delete_profile">Excluir perfil</string>
+    <string name="badge_active">ATIVO</string>
+    <string name="action_reapply">Ativo · Reaplicar</string>
+    <string name="action_activate_profile">Ativar %1$s</string>
+    <string name="spec_saver_on">Economia ON</string>
+    <string name="spec_saver_off">Economia OFF</string>
+    <string name="spec_peak_hz">Pico %1$d Hz</string>
+    <string name="spec_auto_hz">Hz Auto</string>
+    <string name="spec_gov">Gov %1$s</string>
+    <string name="spec_cpu">CPU %1$d%%</string>
+    <string name="spec_anim">Anim %1$sx</string>
+    <string name="spec_freezer">Freezer %1$s</string>
+
+    <!-- Nomes e Subtítulos das Predefinições -->
+    <string name="preset_eco_name">Eco Whisper</string>
+    <string name="preset_eco_sub">Economia de bateria · Limite 60 Hz · CPU 75% · Animações 0,5x</string>
+    <string name="preset_balanced_name">Diário Equilibrado</string>
+    <string name="preset_balanced_sub">Resposta padrão · Taxa de atualização auto · 100% schedutil</string>
+    <string name="preset_perf_name">Performance Pro</string>
+    <string name="preset_perf_sub">Hz máximo da tela · CPU 100% · Animações rápidas 0,5x</string>
+    <string name="preset_gaming_name">Turbo Jogos</string>
+    <string name="preset_gaming_sub">Governador performance · Trava Hz máx · Anim 0x · Limpar 2º plano</string>
+
+    <!-- Diálogo Salvar Perfil -->
+    <string name="dialog_save_profile_title">Salvar Ajustes Atuais como Perfil</string>
+    <string name="label_profile_name">Nome do Perfil</string>
+    <string name="hint_profile_name">ex.: Leitura Noturna</string>
+    <string name="label_profile_desc">Descrição (opcional)</string>
+    <string name="hint_profile_desc">60 Hz · Anim 0,5x · Frio</string>
+    <string name="label_accent">Cor</string>
+    <string name="action_save_profile">Salvar Perfil</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_close">Fechar</string>
+
+    <!-- Tela de Ajustes -->
+    <string name="tweaks_title">Ajustes do Sistema</string>
+    <string name="tweaks_subtitle">Propriedades do sistema e kernel ao vivo via Shizuku</string>
+    <string name="action_sync">Sincronizar</string>
+    <string name="section_power_thermal">Política de Energia e Térmica</string>
+    <string name="tweak_battery_saver_title">Modo Economia de Bateria</string>
+    <string name="tweak_battery_saver_sub">Reduz tarefas em segundo plano e consumo em espera</string>
+    <string name="tweak_fixed_perf_title">Modo Desempenho Fixo</string>
+    <string name="tweak_fixed_perf_supported">Android 11+ · Mantém teto sustentado de CPU/GPU</string>
+    <string name="tweak_fixed_perf_unsupported">Não suportado pelo Power HAL deste aparelho</string>
+    <string name="tweak_adaptive_battery_title">Bateria Adaptável</string>
+    <string name="tweak_adaptive_battery_sub">Previsão de espera por IA para apps em segundo plano</string>
+    <string name="tweak_thermal_bms_note_title">Limites Térmicos de Carregamento</string>
+    <string name="tweak_thermal_bms_note_body">Limites térmicos do hardware/BMS (como recarga mais lenta acima de 37 °C) são controlados pelo kernel e firmware do fabricante e exigem Root (UID 0); o Shizuku sem root não pode contornar a limitação térmica do BMS.</string>
+
+    <string name="section_cpu">Governador de CPU e Limite de Clock</string>
+    <string name="cpu_cluster">Cluster CPU %1$s</string>
+    <string name="cpu_scaling_gov">Governador de Escala</string>
+    <string name="cpu_max_ceiling">Limite Máximo de Clock</string>
+    <string name="cpu_max_100">100% (Máx)</string>
+
+    <string name="section_display">Taxa de Atualização da Tela</string>
+    <string name="display_detected_modes">Modos detectados do painel: %1$s</string>
+    <string name="display_fallback_sub">Forçar pico ou trava de taxa de atualização (depende do painel)</string>
+    <string name="hz_auto">Auto</string>
+    <string name="hz_60_cap">Limite 60 Hz</string>
+    <string name="hz_90_peak">Pico 90 Hz</string>
+    <string name="hz_120_peak">Pico 120 Hz</string>
+    <string name="hz_120_lock">Trava 120 Hz</string>
+    <string name="hz_144_peak">Pico 144 Hz</string>
+
+    <string name="section_animations">Velocidade das Animações</string>
+    <string name="animations_sub">Escalas de janela, transição e duração do animador</string>
+    <string name="anim_instant">0x (Instantâneo)</string>
+
+    <string name="section_memory">Memória e Apps em Segundo Plano</string>
+    <string name="memory_freezer_title">Congelador de Apps em Cache (Android 12+)</string>
+    <string name="freezer_default">Padrão</string>
+    <string name="freezer_enabled">Ativado</string>
+    <string name="freezer_disabled">Desativado</string>
+    <string name="action_trim_bg">Limpar Processos em 2º Plano (am kill-all)</string>
+
+    <string name="section_screen_charging">Tela e Carregamento</string>
+    <string name="tweak_stay_awake_title">Manter Tela Ativa ao Carregar</string>
+    <string name="tweak_stay_awake_sub">Mantém a tela ligada na tomada, USB ou carregamento sem fio</string>
+    <string name="tweak_screen_timeout_title">Tempo Limite da Tela</string>
+
+    <!-- Tela de Apps e Logs -->
+    <string name="apps_title">Otimizador por App</string>
+    <string name="apps_subtitle">%1$d apps instalados · Modo Jogo e Espera</string>
+    <string name="filter_games">Jogos</string>
+    <string name="search_apps_hint">Buscar nome do app ou pacote</string>
+    <string name="cd_clear_search">Limpar busca</string>
+    <string name="badge_game">JOGO</string>
+    <string name="label_game_mode">Modo de Jogo</string>
+    <string name="label_standby_bucket">Grupo de Espera em Segundo Plano</string>
+    <string name="game_mode_standard">Padrão</string>
+    <string name="game_mode_performance">Desempenho</string>
+    <string name="game_mode_battery">Bateria</string>
+    <string name="bucket_active">Ativo</string>
+    <string name="bucket_working_set">Uso Recente</string>
+    <string name="bucket_frequent">Frequente</string>
+    <string name="bucket_rare">Raro</string>
+    <string name="bucket_restricted">Restrito</string>
+
+    <string name="logs_title">Console Shell Shizuku</string>
+    <string name="logs_subtitle">%1$d comandos recentes</string>
+    <string name="action_clear">Limpar</string>
+    <string name="logs_empty_title">$ pronto_</string>
+    <string name="logs_empty_body">Nenhum comando executado ainda. Aplique um perfil ou ajuste para acompanhar a execução ao vivo via Shizuku.</string>
+    <string name="log_ok">OK · %1$dms</string>
+    <string name="log_err">ERRO %1$d · %2$dms</string>
+
+    <!-- Tela de Configurações -->
+    <string name="settings_title">Configurações</string>
+    <string name="settings_subtitle">Aparência, idioma, automação e backups</string>
+    <string name="section_appearance">Aparência e Automação</string>
+    <string name="setting_dark_theme_title">Tema Escuro</string>
+    <string name="setting_dark_theme_on">Modo escuro Obsidian ativo</string>
+    <string name="setting_dark_theme_off">Modo claro Material You ativo</string>
+    <string name="setting_language_title">Idioma</string>
+    <string name="setting_language_sub">Escolha o idioma da interface</string>
+    <string name="lang_system">Sistema</string>
+    <string name="lang_english">English</string>
+    <string name="lang_pt_br">Português (BR)</string>
+    <string name="setting_auto_saver_title">Economia Automática</string>
+    <string name="setting_auto_saver_sub">Aplicar Eco Whisper em ≤ %1$d%% de bateria</string>
+
+    <string name="section_backup">Backup e Transferência de Perfis</string>
+    <string name="backup_count">%1$d perfil(is) personalizado(s) salvo(s) localmente</string>
+    <string name="action_export_json">Exportar JSON</string>
+    <string name="action_open_file">Abrir Arquivo</string>
+    <string name="action_paste_json">Colar JSON de Perfil</string>
+    <string name="action_delete_all_custom">Excluir Todos os Perfis Personalizados</string>
+
+    <string name="section_about">Sobre o ShizuPulse</string>
+    <string name="about_title">ShizuPulse · Motor de Energia e Ajustes</string>
+
+    <string name="dialog_export_title">Exportar Perfis Personalizados</string>
+    <string name="dialog_export_body">Copie este JSON para fazer backup ou compartilhar seus perfis:</string>
+    <string name="action_copy_json">Copiar JSON</string>
+    <string name="dialog_import_title">Colar JSON de Perfil</string>
+    <string name="dialog_import_body">Cole um JSON de perfis exportado anteriormente pelo ShizuPulse:</string>
+    <string name="action_import">Importar</string>
+    <string name="dialog_clear_title">Excluir Todos os Perfis?</string>
+    <string name="dialog_clear_body">As predefinições internas serão mantidas, mas todos os %1$d perfil(is) personalizado(s) serão removidos.</string>
+    <string name="action_delete_all">Excluir Tudo</string>
+
+    <!-- Mensagens do ViewModel -->
+    <string name="msg_shizuku_not_installed">O Shizuku não está instalado neste dispositivo.</string>
+    <string name="msg_profile_name_empty">O nome do perfil não pode ficar vazio.</string>
+    <string name="msg_custom_profile_subtitle">Perfil personalizado do ShizuPulse</string>
+    <string name="msg_profile_saved">Perfil personalizado \'%1$s\' salvo.</string>
+    <string name="msg_profile_removed">Perfil removido.</string>
+    <string name="msg_profiles_cleared">Todos os perfis personalizados foram excluídos.</string>
+    <string name="msg_no_snapshot">Nenhum estado original capturado ainda.</string>
+    <string name="msg_theme_dark">Tema escuro ativado</string>
+    <string name="msg_theme_light">Tema claro ativado</string>
+    <string name="msg_auto_saver_on">Economia Automática ativada (≤ %1$d%%)</string>
+    <string name="msg_auto_saver_off">Economia Automática desativada</string>
+    <string name="msg_copied_clipboard">JSON exportado copiado para a área de transferência</string>
+    <string name="msg_imported_count">%1$d perfil(is) importado(s)</string>
+    <string name="msg_import_empty">Nenhum perfil válido encontrado no JSON</string>
+    <string name="msg_import_read_failed">Falha ao ler o arquivo selecionado</string>
+    <string name="msg_import_error">Falha na importação: %1$s</string>
+    <string name="msg_connect_first">Conecte e autorize o Shizuku primeiro.</string>
+    <string name="msg_report_ok">%1$s: aplicado (%2$d/%3$d)</string>
+    <string name="msg_report_partial">%1$s: %2$d/%3$d ok · %4$s</string>
+    <string name="msg_nonzero_exit">Alguns comandos retornaram código de erro</string>
+    <string name="msg_snapshot_failed">Não foi possível ler os ajustes atuais para salvar o estado inicial. Atualize o Shizuku primeiro.</string>
+    <string name="msg_file_too_large">O arquivo selecionado é muito grande (máx. 1 MB).</string>
+
+    <!-- Erros de Conexão -->
+    <string name="err_shizuku_not_installed">O app Shizuku não está instalado.</string>
+    <string name="err_shizuku_not_running">O Shizuku não está em execução. Inicie-o via Depuração sem fio ou ADB.</string>
+    <string name="err_permission_denied">A permissão do Shizuku foi negada.</string>
+    <string name="err_service_stopped">O serviço Shizuku parou. Inicie o Shizuku e retorne ao ShizuPulse.</string>
+    <string name="err_bind_timed_out">Tempo limite ao vincular UserService (%1$s). Toque em Tentar ou remova o ShizuPulse e o Shizuku da otimização de bateria.</string>
+    <string name="err_bind_failed">Falha ao vincular serviço shell: %1$s</string>
+
+    <!-- Telemetria e Unidades -->
+    <string name="charge_ac_fast">Carreg. Rápido</string>
+    <string name="charge_usb">USB</string>
+    <string name="charge_wireless">Sem fio</string>
+    <string name="charge_dock">Dock</string>
+    <string name="charge_battery">Bateria</string>
+    <string name="charge_unknown">Desconhecido</string>
+    <string name="thermal_unknown">Desconhecido</string>
+    <string name="thermal_cool">Frio (Normal)</string>
+    <string name="thermal_warm">Morno (Leve)</string>
+    <string name="thermal_moderate">Moderado</string>
+    <string name="thermal_hot">Quente (Limitando)</string>
+    <string name="thermal_critical">Crítico</string>
+    <string name="thermal_emergency">Emergência</string>
+    <string name="thermal_shutdown">Desligamento</string>
+    <string name="timeout_15s">15 s</string>
+    <string name="timeout_30s">30 s</string>
+    <string name="timeout_1m">1 min</string>
+    <string name="timeout_2m">2 min</string>
+    <string name="timeout_5m">5 min</string>
+
+    <!-- Lista de Apps e Ações -->
+    <string name="apps_loading">Verificando apps instalados...</string>
+    <string name="apps_empty_filtered">Nenhum app corresponde à busca ou ao filtro Jogos.</string>
+    <string name="apps_empty_none">Nenhum app de usuário encontrado.</string>
+    <string name="action_clear_filters">Limpar filtros</string>
+    <string name="snapshot_profile_name">Estado Original do Aparelho</string>
+    <string name="action_name_battery_saver">Economia de Bateria</string>
+    <string name="action_name_fixed_perf">Modo Desempenho Fixo</string>
+    <string name="action_name_adaptive_battery">Bateria Adaptável</string>
+    <string name="action_name_refresh_rate">Taxa de Atualização</string>
+    <string name="action_name_anim_scale">Escala de Animação</string>
+    <string name="action_name_freezer">Congelador de Apps</string>
+    <string name="action_name_stay_awake">Tela Ativa ao Carregar</string>
+    <string name="action_name_screen_timeout">Tempo Limite da Tela</string>
+    <string name="action_name_cpu_gov">Governador CPU (%1$s)</string>
+    <string name="action_name_cpu_clock">Limite de Clock CPU (%1$s)</string>
+    <string name="action_name_trim_bg">Limpar Apps em 2º Plano</string>
+    <string name="action_name_game_mode">Modo de Jogo (%1$s)</string>
+    <string name="action_name_standby">Espera do App (%1$s)</string>
+</resources>

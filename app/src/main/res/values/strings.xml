@@ -1,3 +1,266 @@
 <resources>
     <string name="app_name">ShizuPulse</string>
+    <string name="app_subtitle">POWER &amp; TUNING ENGINE</string>
+
+    <!-- Tabs -->
+    <string name="tab_profiles">Profiles</string>
+    <string name="tab_tweaks">Tweaks</string>
+    <string name="tab_apps">Apps</string>
+    <string name="tab_settings">Settings</string>
+    <string name="tab_logs">Logs</string>
+    <string name="tab_logs_count">Logs (%1$d)</string>
+
+    <!-- Status Pills & Onboarding -->
+    <string name="pill_root">ROOT · UID 0</string>
+    <string name="pill_shell">SHELL · UID %1$d</string>
+    <string name="pill_shell_fallback">FALLBACK · UID %1$d</string>
+    <string name="pill_authorize">AUTHORIZE</string>
+    <string name="pill_binding">BINDING...</string>
+    <string name="pill_retry">RETRY</string>
+    <string name="pill_offline">OFFLINE</string>
+
+    <string name="onboarding_authorize_title">Authorize Shizuku</string>
+    <string name="onboarding_authorize_desc">Tap Authorize to let ShizuPulse apply power tweaks</string>
+    <string name="onboarding_binding_title">Starting Shell Service...</string>
+    <string name="onboarding_binding_desc">Connecting privileged UserService...</string>
+    <string name="onboarding_timeout_title">Shell Service Timed Out</string>
+    <string name="onboarding_inactive_title">Shizuku Service Inactive</string>
+    <string name="onboarding_inactive_fallback">Start Shizuku via Wireless Debugging or ADB</string>
+    <string name="action_authorize">Authorize ShizuPulse</string>
+    <string name="action_open_shizuku">Open Shizuku App</string>
+    <string name="action_retry_connection">Retry Connection</string>
+    <string name="cd_refresh_shizuku">Refresh Shizuku status</string>
+
+    <!-- Telemetry & Profiles -->
+    <string name="telemetry_default_title">Device Telemetry</string>
+    <string name="telemetry_standby">Standby</string>
+    <string name="telemetry_reading">Reading sensors...</string>
+    <string name="telemetry_connect_shizuku">Connect Shizuku</string>
+    <string name="cd_refresh_telemetry">Refresh telemetry</string>
+    <string name="metric_battery">Battery</string>
+    <string name="metric_thermal">Thermal</string>
+    <string name="metric_memory">Memory</string>
+    <string name="metric_of_gb">of %.1f GB</string>
+    <string name="metric_unavailable">Unavailable</string>
+    <string name="cpu_live_clocks">LIVE CPU CLUSTER CLOCKS</string>
+    <string name="cpu_peak_mhz">Peak %1$d MHz</string>
+
+    <string name="profiles_title">Power Profiles</string>
+    <string name="profiles_subtitle">One-tap performance &amp; battery presets</string>
+    <string name="cd_restore_snapshot">Restore original settings</string>
+    <string name="action_save">Save</string>
+    <string name="cd_delete_profile">Delete profile</string>
+    <string name="badge_active">ACTIVE</string>
+    <string name="action_reapply">Active · Re-apply</string>
+    <string name="action_activate_profile">Activate %1$s</string>
+    <string name="spec_saver_on">Saver ON</string>
+    <string name="spec_saver_off">Saver OFF</string>
+    <string name="spec_peak_hz">Peak %1$d Hz</string>
+    <string name="spec_auto_hz">Auto Hz</string>
+    <string name="spec_gov">Gov %1$s</string>
+    <string name="spec_cpu">CPU %1$d%%</string>
+    <string name="spec_anim">Anim %1$sx</string>
+    <string name="spec_freezer">Freezer %1$s</string>
+
+    <!-- Preset Names & Subtitles -->
+    <string name="preset_eco_name">Eco Whisper</string>
+    <string name="preset_eco_sub">Battery saver ON · 60 Hz cap · 75% CPU cap · 0.5x animations</string>
+    <string name="preset_balanced_name">Balanced Daily</string>
+    <string name="preset_balanced_sub">Stock responsiveness · Auto refresh · 100% schedutil</string>
+    <string name="preset_perf_name">Performance Pro</string>
+    <string name="preset_perf_sub">Max panel Hz · 100% CPU · 0.5x snappy animations</string>
+    <string name="preset_gaming_name">Turbo Gaming</string>
+    <string name="preset_gaming_sub">Performance governor · Max Hz lock · 0x anim · Trim background</string>
+
+    <!-- Create Profile Dialog -->
+    <string name="dialog_save_profile_title">Save Current Tweaks as Profile</string>
+    <string name="label_profile_name">Profile Name</string>
+    <string name="hint_profile_name">e.g. Night Reading</string>
+    <string name="label_profile_desc">Description (optional)</string>
+    <string name="hint_profile_desc">60 Hz · 0.5x anim · Cool</string>
+    <string name="label_accent">Accent</string>
+    <string name="action_save_profile">Save Profile</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_close">Close</string>
+
+    <!-- Tweaks Screen -->
+    <string name="tweaks_title">System Tweaks</string>
+    <string name="tweaks_subtitle">Live kernel &amp; system properties via Shizuku</string>
+    <string name="action_sync">Sync</string>
+    <string name="section_power_thermal">Power &amp; Thermal Policy</string>
+    <string name="tweak_battery_saver_title">Battery Saver Mode</string>
+    <string name="tweak_battery_saver_sub">Throttles background jobs &amp; standby power</string>
+    <string name="tweak_fixed_perf_title">Fixed Performance Mode</string>
+    <string name="tweak_fixed_perf_supported">Android 11+ · Locks sustained CPU/GPU ceiling</string>
+    <string name="tweak_fixed_perf_unsupported">Not supported by this device\'s Power HAL</string>
+    <string name="tweak_adaptive_battery_title">Adaptive Battery</string>
+    <string name="tweak_adaptive_battery_sub">AI standby prediction for background apps</string>
+    <string name="tweak_thermal_bms_note_title">Charging Thermal Limits</string>
+    <string name="tweak_thermal_bms_note_body">Hardware/BMS charging temperature thresholds (such as slower charging above 37 °C) are enforced by kernel &amp; vendor firmware and require Root (UID 0); non-root Shizuku cannot bypass BMS charge throttling.</string>
+
+    <string name="section_cpu">CPU Governor &amp; Clock Cap</string>
+    <string name="cpu_cluster">Cluster CPU %1$s</string>
+    <string name="cpu_scaling_gov">Scaling Governor</string>
+    <string name="cpu_max_ceiling">Max Clock Ceiling</string>
+    <string name="cpu_max_100">100% (Max)</string>
+
+    <string name="section_display">Display Refresh Rate</string>
+    <string name="display_detected_modes">Detected panel modes: %1$s</string>
+    <string name="display_fallback_sub">Force peak or locked refresh rate (panel dependent)</string>
+    <string name="hz_auto">Auto</string>
+    <string name="hz_60_cap">60 Hz Cap</string>
+    <string name="hz_90_peak">90 Hz Peak</string>
+    <string name="hz_120_peak">120 Hz Peak</string>
+    <string name="hz_120_lock">120 Hz Lock</string>
+    <string name="hz_144_peak">144 Hz Peak</string>
+
+    <string name="section_animations">UI Animation Speed</string>
+    <string name="animations_sub">Window, transition, and animator duration scales</string>
+    <string name="anim_instant">0x (Instant)</string>
+
+    <string name="section_memory">Memory &amp; Background Apps</string>
+    <string name="memory_freezer_title">Cached Apps Freezer (Android 12+)</string>
+    <string name="freezer_default">Default</string>
+    <string name="freezer_enabled">Enabled</string>
+    <string name="freezer_disabled">Disabled</string>
+    <string name="action_trim_bg">Trim Background Processes (am kill-all)</string>
+
+    <string name="section_screen_charging">Screen &amp; Charging</string>
+    <string name="tweak_stay_awake_title">Stay Awake While Charging</string>
+    <string name="tweak_stay_awake_sub">Keep display awake on AC/USB/Wireless power</string>
+    <string name="tweak_screen_timeout_title">Screen Off Timeout</string>
+
+    <!-- Apps & Logs Screens -->
+    <string name="apps_title">App Power Tuner</string>
+    <string name="apps_subtitle">%1$d installed apps · Game Mode &amp; Standby</string>
+    <string name="filter_games">Games</string>
+    <string name="search_apps_hint">Search app name or package</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="badge_game">GAME</string>
+    <string name="label_game_mode">Game Mode</string>
+    <string name="label_standby_bucket">Background Standby Bucket</string>
+    <string name="game_mode_standard">Standard</string>
+    <string name="game_mode_performance">Performance</string>
+    <string name="game_mode_battery">Battery</string>
+    <string name="bucket_active">Active</string>
+    <string name="bucket_working_set">Working Set</string>
+    <string name="bucket_frequent">Frequent</string>
+    <string name="bucket_rare">Rare</string>
+    <string name="bucket_restricted">Restricted</string>
+
+    <string name="logs_title">Shizuku Shell Console</string>
+    <string name="logs_subtitle">%1$d recent commands</string>
+    <string name="action_clear">Clear</string>
+    <string name="logs_empty_title">$ ready_</string>
+    <string name="logs_empty_body">No commands executed yet. Apply a profile or toggle a tweak to inspect live Shizuku shell execution.</string>
+    <string name="log_ok">OK · %1$dms</string>
+    <string name="log_err">ERR %1$d · %2$dms</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_subtitle">Appearance, language, automation &amp; backups</string>
+    <string name="section_appearance">Appearance &amp; Automation</string>
+    <string name="setting_dark_theme_title">Dark Theme</string>
+    <string name="setting_dark_theme_on">Obsidian dark mode active</string>
+    <string name="setting_dark_theme_off">Material You light mode active</string>
+    <string name="setting_language_title">Language</string>
+    <string name="setting_language_sub">Choose app interface language</string>
+    <string name="lang_system">System</string>
+    <string name="lang_english">English</string>
+    <string name="lang_pt_br">Português (BR)</string>
+    <string name="setting_auto_saver_title">Auto Battery Saver</string>
+    <string name="setting_auto_saver_sub">Auto-apply Eco Whisper at ≤ %1$d%% battery</string>
+
+    <string name="section_backup">Profile Backup &amp; Transfer</string>
+    <string name="backup_count">%1$d custom profile(s) saved locally</string>
+    <string name="action_export_json">Export JSON</string>
+    <string name="action_open_file">Open File</string>
+    <string name="action_paste_json">Paste Profile JSON</string>
+    <string name="action_delete_all_custom">Delete All Custom Profiles</string>
+
+    <string name="section_about">About ShizuPulse</string>
+    <string name="about_title">ShizuPulse · Power &amp; Tuning Engine</string>
+
+    <string name="dialog_export_title">Export Custom Profiles</string>
+    <string name="dialog_export_body">Copy this JSON to back up or share your custom profiles:</string>
+    <string name="action_copy_json">Copy JSON</string>
+    <string name="dialog_import_title">Paste Profile JSON</string>
+    <string name="dialog_import_body">Paste previously exported ShizuPulse profile JSON:</string>
+    <string name="action_import">Import</string>
+    <string name="dialog_clear_title">Delete All Custom Profiles?</string>
+    <string name="dialog_clear_body">Built-in presets will remain, but all %1$d custom profile(s) will be removed.</string>
+    <string name="action_delete_all">Delete All</string>
+
+    <!-- ViewModel Messages -->
+    <string name="msg_shizuku_not_installed">Shizuku is not installed on this device.</string>
+    <string name="msg_profile_name_empty">Profile name cannot be empty.</string>
+    <string name="msg_custom_profile_subtitle">Custom ShizuPulse power profile</string>
+    <string name="msg_profile_saved">Saved custom profile \'%1$s\'.</string>
+    <string name="msg_profile_removed">Profile removed.</string>
+    <string name="msg_profiles_cleared">All custom profiles deleted.</string>
+    <string name="msg_no_snapshot">No original snapshot captured yet.</string>
+    <string name="msg_theme_dark">Dark theme enabled</string>
+    <string name="msg_theme_light">Light theme enabled</string>
+    <string name="msg_auto_saver_on">Auto Battery Saver enabled (≤ %1$d%%)</string>
+    <string name="msg_auto_saver_off">Auto Battery Saver disabled</string>
+    <string name="msg_copied_clipboard">Exported JSON copied to clipboard</string>
+    <string name="msg_imported_count">Imported %1$d profile(s)</string>
+    <string name="msg_import_empty">No valid profiles found in JSON</string>
+    <string name="msg_import_read_failed">Failed to read selected file</string>
+    <string name="msg_import_error">Import failed: %1$s</string>
+    <string name="msg_connect_first">Connect and authorize Shizuku first.</string>
+    <string name="msg_report_ok">%1$s: applied (%2$d/%3$d)</string>
+    <string name="msg_report_partial">%1$s: %2$d/%3$d ok · %4$s</string>
+    <string name="msg_nonzero_exit">Some commands returned non-zero exit code</string>
+    <string name="msg_snapshot_failed">Could not capture baseline snapshot. Sync Shizuku first.</string>
+    <string name="msg_file_too_large">Selected file is too large (max 1 MB).</string>
+
+    <!-- Connection Errors -->
+    <string name="err_shizuku_not_installed">Shizuku app is not installed.</string>
+    <string name="err_shizuku_not_running">Shizuku is not running. Start it via Wireless Debugging or ADB.</string>
+    <string name="err_permission_denied">Shizuku permission was denied.</string>
+    <string name="err_service_stopped">Shizuku service stopped. Start Shizuku and return to ShizuPulse.</string>
+    <string name="err_bind_timed_out">UserService bind timed out (%1$s). Tap Retry or exempt ShizuPulse &amp; Shizuku from battery optimization.</string>
+    <string name="err_bind_failed">Failed to bind shell service: %1$s</string>
+
+    <!-- Telemetry Enums & Units -->
+    <string name="charge_ac_fast">AC Fast</string>
+    <string name="charge_usb">USB</string>
+    <string name="charge_wireless">Wireless</string>
+    <string name="charge_dock">Dock</string>
+    <string name="charge_battery">Battery</string>
+    <string name="charge_unknown">Unknown</string>
+    <string name="thermal_unknown">Unknown</string>
+    <string name="thermal_cool">Cool (Nominal)</string>
+    <string name="thermal_warm">Warm (Light)</string>
+    <string name="thermal_moderate">Moderate</string>
+    <string name="thermal_hot">Hot (Throttling)</string>
+    <string name="thermal_critical">Critical</string>
+    <string name="thermal_emergency">Emergency</string>
+    <string name="thermal_shutdown">Shutdown</string>
+    <string name="timeout_15s">15s</string>
+    <string name="timeout_30s">30s</string>
+    <string name="timeout_1m">1m</string>
+    <string name="timeout_2m">2m</string>
+    <string name="timeout_5m">5m</string>
+
+    <!-- Apps Empty/Loading & Engine Actions -->
+    <string name="apps_loading">Scanning installed apps...</string>
+    <string name="apps_empty_filtered">No apps match your search or Games filter.</string>
+    <string name="apps_empty_none">No launchable user apps found.</string>
+    <string name="action_clear_filters">Clear filters</string>
+    <string name="snapshot_profile_name">Original Device State</string>
+    <string name="action_name_battery_saver">Battery Saver</string>
+    <string name="action_name_fixed_perf">Fixed Performance Mode</string>
+    <string name="action_name_adaptive_battery">Adaptive Battery</string>
+    <string name="action_name_refresh_rate">Display Refresh Rate</string>
+    <string name="action_name_anim_scale">Animation Scale</string>
+    <string name="action_name_freezer">Cached Apps Freezer</string>
+    <string name="action_name_stay_awake">Stay Awake</string>
+    <string name="action_name_screen_timeout">Screen Timeout</string>
+    <string name="action_name_cpu_gov">CPU Governor (%1$s)</string>
+    <string name="action_name_cpu_clock">CPU Max Clock (%1$s)</string>
+    <string name="action_name_trim_bg">Trim Background Apps</string>
+    <string name="action_name_game_mode">Game Mode (%1$s)</string>
+    <string name="action_name_standby">App Standby (%1$s)</string>
 </resources>

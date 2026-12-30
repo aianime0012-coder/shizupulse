@@ -59,8 +59,54 @@ class PowerProfileCodecTest {
     }
 
     @Test
+    fun `decodeProfiles handles partial corruption, null string literals, and non-finite floats`() {
+        val raw = """
+            [
+              null,
+              {"id": null, "name": null},
+              {"id": "preset_eco", "name": "Valid Name", "peakRefreshRateHz": "Infinity", "minRefreshRateHz": 120.0, "animationScale": "NaN", "cpuGovernor": "bad;cmd", "cpuMaxFreqPercent": 10},
+              {"id": "custom_ok", "name": "Clean", "peakRefreshRateHz": 90.0, "minRefreshRateHz": 120.0, "cpuGovernor": "schedutil", "cpuMaxFreqPercent": 75}
+            ]
+        """.trimIndent()
+
+        val decoded = PowerProfileCodec.decodeProfiles(raw)
+        assertEquals(2, decoded.size)
+
+        val first = decoded[0]
+        assertNull(first.peakRefreshRateHz)
+        assertEquals(120f, first.minRefreshRateHz)
+        assertEquals(1.0f, first.animationScale, 0.001f)
+        assertNull(first.cpuGovernor)
+        assertEquals(50, first.cpuMaxFreqPercent)
+
+        val sanitized = PowerProfileCodec.sanitizeCustomProfile(first)
+        assertTrue(sanitized.id.startsWith("custom_"))
+        assertFalse(sanitized.isBuiltIn)
+
+        val second = decoded[1]
+        assertEquals(90f, second.peakRefreshRateHz)
+        assertEquals(90f, second.minRefreshRateHz)
+        assertEquals("schedutil", second.cpuGovernor)
+        assertEquals(75, second.cpuMaxFreqPercent)
+
+        // Encoding profile with Infinity should safely drop non-finite floats instead of throwing JSONException
+        val infinityProfile = PowerProfile(
+            id = "inf",
+            name = "Inf",
+            subtitle = "Inf",
+            accentHex = 0xFF00E5A3,
+            peakRefreshRateHz = Float.POSITIVE_INFINITY,
+            animationScale = Float.NaN,
+        )
+        val encoded = PowerProfileCodec.encodeProfile(infinityProfile).toString()
+        assertTrue(encoded.contains("\"peakRefreshRateHz\":null"))
+    }
+
+    @Test
     fun `decodeProfiles returns empty list on malformed input`() {
         assertTrue(PowerProfileCodec.decodeProfiles("not json").isEmpty())
         assertTrue(PowerProfileCodec.decodeProfiles(null).isEmpty())
     }
+
+    private fun assertFalse(condition: Boolean) = org.junit.Assert.assertFalse(condition)
 }

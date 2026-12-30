@@ -7,19 +7,25 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BatteryChargingFull
@@ -54,11 +60,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.shizu.power.R
+import com.shizu.power.model.ChargeSource
 import com.shizu.power.model.DeviceTelemetry
 import com.shizu.power.model.PowerProfile
+import com.shizu.power.model.ThermalStatus
 import com.shizu.power.shizuku.ShizukuConnectionState
+import com.shizu.power.shizuku.ShizukuErrorKind
 import com.shizu.power.ui.ShizuUiState
 import com.shizu.power.ui.components.PresetAdapter
 import com.shizu.power.ui.theme.ShizuColors
@@ -69,6 +81,7 @@ fun ProfilesScreen(
     state: ShizuUiState,
     onRequestPermission: () -> Unit,
     onRefreshShizuku: () -> Unit,
+    onRetryBind: () -> Unit,
     onOpenShizukuApp: () -> Unit,
     onRefreshTelemetry: () -> Unit,
     onApplyProfile: (PowerProfile) -> Unit,
@@ -90,6 +103,7 @@ fun ProfilesScreen(
                     status = state.shizuku,
                     onRequestPermission = onRequestPermission,
                     onRefresh = onRefreshShizuku,
+                    onRetryBind = onRetryBind,
                     onOpenShizukuApp = onOpenShizukuApp,
                 )
             }
@@ -117,12 +131,12 @@ fun ProfilesScreen(
                         .padding(end = 8.dp),
                 ) {
                     Text(
-                        text = "Power Profiles",
+                        text = stringResource(R.string.profiles_title),
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
-                        text = "One-tap performance & battery presets",
+                        text = stringResource(R.string.profiles_subtitle),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -140,11 +154,11 @@ fun ProfilesScreen(
                             IconButton(
                                 onClick = onRestoreSnapshot,
                                 enabled = state.shizuku.isReady && !state.isBusy,
-                                modifier = Modifier.size(38.dp),
+                                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Restore,
-                                    contentDescription = "Restore original settings",
+                                    contentDescription = stringResource(R.string.cd_restore_snapshot),
                                     tint = MaterialTheme.colorScheme.secondary,
                                     modifier = Modifier.size(18.dp),
                                 )
@@ -153,6 +167,7 @@ fun ProfilesScreen(
                     }
                     OutlinedButton(
                         onClick = { showCreateDialog = true },
+                        enabled = state.shizuku.isReady && !state.isBusy,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         shape = CircleShape,
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
@@ -163,7 +178,7 @@ fun ProfilesScreen(
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(Modifier.width(4.dp))
-                        Text("Save", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(R.string.action_save), style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -202,9 +217,13 @@ private fun ShizukuOnboardingCard(
     status: ShizukuConnectionState,
     onRequestPermission: () -> Unit,
     onRefresh: () -> Unit,
+    onRetryBind: () -> Unit,
     onOpenShizukuApp: () -> Unit,
 ) {
-    val accent = if (status.isBinderAlive) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error
+    val accent = when {
+        status.bindTimedOut || !status.isBinderAlive -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.tertiary
+    }
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -240,7 +259,7 @@ private fun ShizukuOnboardingCard(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = if (status.isBinderAlive) Icons.Rounded.Shield else Icons.Rounded.WarningAmber,
+                            imageVector = if (status.isBinderAlive && !status.bindTimedOut) Icons.Rounded.Shield else Icons.Rounded.WarningAmber,
                             contentDescription = null,
                             tint = accent,
                         )
@@ -248,30 +267,42 @@ private fun ShizukuOnboardingCard(
                     Column {
                         Text(
                             text = when {
-                                status.isBinderAlive && !status.hasPermission -> "Authorize Shizuku"
-                                status.isBinderAlive -> "Starting Shell Service..."
-                                else -> "Shizuku Service Inactive"
+                                status.isBinderAlive && !status.hasPermission -> stringResource(R.string.onboarding_authorize_title)
+                                status.isBinderAlive && status.bindTimedOut -> stringResource(R.string.onboarding_timeout_title)
+                                status.isBinderAlive -> stringResource(R.string.onboarding_binding_title)
+                                else -> stringResource(R.string.onboarding_inactive_title)
                             },
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
+                        val resolvedError = when (status.errorKind) {
+                            ShizukuErrorKind.NONE -> null
+                            ShizukuErrorKind.NOT_INSTALLED -> stringResource(R.string.err_shizuku_not_installed)
+                            ShizukuErrorKind.NOT_RUNNING -> stringResource(R.string.err_shizuku_not_running)
+                            ShizukuErrorKind.PERMISSION_DENIED -> stringResource(R.string.err_permission_denied)
+                            ShizukuErrorKind.SERVICE_STOPPED -> stringResource(R.string.err_service_stopped)
+                            ShizukuErrorKind.BIND_TIMED_OUT -> stringResource(R.string.err_bind_timed_out, status.errorDetail.orEmpty())
+                            ShizukuErrorKind.BIND_FAILED -> stringResource(R.string.err_bind_failed, status.errorDetail.orEmpty())
+                        }
                         Text(
                             text = when {
                                 status.isBinderAlive && !status.hasPermission ->
-                                    "Tap Authorize to let ShizuPulse apply power tweaks"
+                                    stringResource(R.string.onboarding_authorize_desc)
+                                status.isBinderAlive && status.bindTimedOut ->
+                                    resolvedError ?: stringResource(R.string.onboarding_binding_desc)
                                 status.isBinderAlive ->
-                                    "Connecting privileged UserService..."
-                                else -> status.errorMessage ?: "Start Shizuku via Wireless Debugging or ADB"
+                                    stringResource(R.string.onboarding_binding_desc)
+                                else -> resolvedError ?: stringResource(R.string.onboarding_inactive_fallback)
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
-                IconButton(onClick = onRefresh) {
+                IconButton(onClick = if (status.isBinderAlive && status.hasPermission) onRetryBind else onRefresh) {
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "Refresh Shizuku status",
+                        contentDescription = stringResource(R.string.cd_refresh_shizuku),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -289,7 +320,18 @@ private fun ShizukuOnboardingCard(
                 ) {
                     Icon(Icons.Rounded.Shield, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Authorize ShizuPulse", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.action_authorize), fontWeight = FontWeight.Bold)
+                }
+            } else if (status.isBinderAlive && status.bindTimedOut) {
+                OutlinedButton(
+                    onClick = onRetryBind,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, accent.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Rounded.Refresh, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.action_retry_connection), color = accent)
                 }
             } else if (!status.isBinderAlive) {
                 OutlinedButton(
@@ -298,7 +340,7 @@ private fun ShizukuOnboardingCard(
                     border = BorderStroke(1.dp, accent.copy(alpha = 0.5f)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("Open Shizuku App", color = accent)
+                    Text(stringResource(R.string.action_open_shizuku), color = accent)
                 }
             }
         }
@@ -338,7 +380,8 @@ private fun TelemetryHeroCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = telemetry?.deviceModel?.ifBlank { "Device Telemetry" } ?: "Device Telemetry",
+                        text = telemetry?.deviceModel?.ifBlank { stringResource(R.string.telemetry_default_title) }
+                            ?: stringResource(R.string.telemetry_default_title),
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -353,8 +396,8 @@ private fun TelemetryHeroCard(
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         ) {
                             Text(
-                                text = telemetry?.androidVersion?.ifBlank { "Standby" }
-                                    ?: if (isReady) "Reading sensors..." else "Connect Shizuku",
+                                text = telemetry?.androidVersion?.ifBlank { stringResource(R.string.telemetry_standby) }
+                                    ?: if (isReady) stringResource(R.string.telemetry_reading) else stringResource(R.string.telemetry_connect_shizuku),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
@@ -385,11 +428,11 @@ private fun TelemetryHeroCard(
                     IconButton(
                         onClick = onRefresh,
                         enabled = isReady,
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
-                            contentDescription = "Refresh telemetry",
+                            contentDescription = stringResource(R.string.cd_refresh_telemetry),
                             tint = MaterialTheme.colorScheme.secondary,
                             modifier = Modifier.size(18.dp),
                         )
@@ -398,6 +441,25 @@ private fun TelemetryHeroCard(
             }
 
             if (telemetry != null) {
+                val activeLocale = Locale.getDefault()
+                val chargeSub = when (telemetry.chargeSourceType) {
+                    ChargeSource.AC_FAST -> stringResource(R.string.charge_ac_fast)
+                    ChargeSource.USB -> stringResource(R.string.charge_usb)
+                    ChargeSource.WIRELESS -> stringResource(R.string.charge_wireless)
+                    ChargeSource.DOCK -> stringResource(R.string.charge_dock)
+                    ChargeSource.BATTERY -> stringResource(R.string.charge_battery)
+                    ChargeSource.UNKNOWN -> stringResource(R.string.charge_unknown)
+                }
+                val thermalSub = when (telemetry.thermalStatus) {
+                    ThermalStatus.UNKNOWN -> stringResource(R.string.thermal_unknown)
+                    ThermalStatus.COOL -> stringResource(R.string.thermal_cool)
+                    ThermalStatus.WARM -> stringResource(R.string.thermal_warm)
+                    ThermalStatus.MODERATE -> stringResource(R.string.thermal_moderate)
+                    ThermalStatus.HOT -> stringResource(R.string.thermal_hot)
+                    ThermalStatus.CRITICAL -> stringResource(R.string.thermal_critical)
+                    ThermalStatus.EMERGENCY -> stringResource(R.string.thermal_emergency)
+                    ThermalStatus.SHUTDOWN -> stringResource(R.string.thermal_shutdown)
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -405,9 +467,9 @@ private fun TelemetryHeroCard(
                     BentoMetricTile(
                         modifier = Modifier.weight(1f),
                         icon = Icons.Rounded.BatteryChargingFull,
-                        label = "Battery",
+                        label = stringResource(R.string.metric_battery),
                         value = if (telemetry.batteryLevel >= 0) "${telemetry.batteryLevel}%" else "--",
-                        sub = telemetry.chargeSource,
+                        sub = chargeSub,
                         tint = MaterialTheme.colorScheme.primary,
                         progress = if (telemetry.batteryLevel >= 0) telemetry.batteryLevel / 100f else null,
                     )
@@ -419,25 +481,31 @@ private fun TelemetryHeroCard(
                     BentoMetricTile(
                         modifier = Modifier.weight(1f),
                         icon = Icons.Rounded.Thermostat,
-                        label = "Thermal",
-                        value = String.format(Locale.US, "%.1f°C", telemetry.batteryTempC),
-                        sub = telemetry.thermalStatusLabel,
+                        label = stringResource(R.string.metric_thermal),
+                        value = if (telemetry.batteryTempC >= 0f) {
+                            String.format(activeLocale, "%.1f°C", telemetry.batteryTempC)
+                        } else {
+                            "--°C"
+                        },
+                        sub = thermalSub,
                         tint = tempTint,
-                        progress = ((telemetry.batteryTempC - 20f) / 30f).coerceIn(0.1f, 1f),
+                        progress = if (telemetry.batteryTempC >= 0f) {
+                            ((telemetry.batteryTempC - 20f) / 30f).coerceIn(0.1f, 1f)
+                        } else null,
                     )
                     BentoMetricTile(
                         modifier = Modifier.weight(1f),
                         icon = Icons.Rounded.Memory,
-                        label = "Memory",
+                        label = stringResource(R.string.metric_memory),
                         value = if (telemetry.memTotalMb > 0) {
-                            String.format(Locale.US, "%.1f GB", telemetry.memUsedMb / 1024f)
+                            String.format(activeLocale, "%.1f GB", telemetry.memUsedMb / 1024f)
                         } else {
                             "--"
                         },
                         sub = if (telemetry.memTotalMb > 0) {
-                            String.format(Locale.US, "of %.1f GB", telemetry.memTotalMb / 1024f)
+                            stringResource(R.string.metric_of_gb, telemetry.memTotalMb / 1024f)
                         } else {
-                            "Unavailable"
+                            stringResource(R.string.metric_unavailable)
                         },
                         tint = MaterialTheme.colorScheme.tertiary,
                         progress = if (telemetry.memTotalMb > 0) telemetry.memUsedFraction else null,
@@ -462,13 +530,13 @@ private fun TelemetryHeroCard(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text = "LIVE CPU CLUSTER CLOCKS",
+                                    text = stringResource(R.string.cpu_live_clocks),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 val peakMhz = telemetry.cpuFreqsMhz.maxOrNull() ?: 0
                                 Text(
-                                    text = "Peak ${peakMhz} MHz",
+                                    text = stringResource(R.string.cpu_peak_mhz, peakMhz),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.secondary,
                                 )
@@ -502,7 +570,7 @@ private fun TelemetryHeroCard(
                                                 .fillMaxWidth()
                                                 .height(30.dp)
                                                 .clip(RoundedCornerShape(5.dp))
-                                                .background(MaterialTheme.colorScheme.background),
+                                                .background(MaterialTheme.colorScheme.surfaceVariant),
                                             contentAlignment = Alignment.BottomCenter,
                                         ) {
                                             Box(
@@ -514,8 +582,10 @@ private fun TelemetryHeroCard(
                                             )
                                         }
                                         Text(
-                                            text = "${mhz / 1000}.${(mhz % 1000) / 100}",
+                                            text = String.format(activeLocale, "%.1f", mhz / 1000f),
                                             style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1,
+                                            softWrap = false,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
@@ -554,7 +624,13 @@ private fun BentoMetricTile(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
-                Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             Text(
                 text = value,
@@ -562,12 +638,14 @@ private fun BentoMetricTile(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = sub,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             if (progress != null) {
                 LinearProgressIndicator(
@@ -577,13 +655,14 @@ private fun BentoMetricTile(
                         .height(4.dp)
                         .clip(CircleShape),
                     color = tint,
-                    trackColor = MaterialTheme.colorScheme.background,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 )
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CreateProfileDialog(
     onDismiss: () -> Unit,
@@ -596,16 +675,20 @@ private fun CreateProfileDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.imePadding(),
         containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(22.dp),
-        title = { Text("Save Current Tweaks as Profile") },
+        title = { Text(stringResource(R.string.dialog_save_profile_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Profile Name") },
-                    placeholder = { Text("e.g. Night Reading") },
+                    label = { Text(stringResource(R.string.label_profile_name)) },
+                    placeholder = { Text(stringResource(R.string.hint_profile_name)) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
@@ -613,34 +696,42 @@ private fun CreateProfileDialog(
                 OutlinedTextField(
                     value = subtitle,
                     onValueChange = { subtitle = it },
-                    label = { Text("Description (optional)") },
-                    placeholder = { Text("60 Hz · 0.5x anim · Cool") },
+                    label = { Text(stringResource(R.string.label_profile_desc)) },
+                    placeholder = { Text(stringResource(R.string.hint_profile_desc)) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        text = "Accent",
+                        text = stringResource(R.string.label_accent),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.CenterVertically),
                     )
                     accents.forEach { hex ->
                         Box(
                             modifier = Modifier
-                                .size(28.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
-                                .background(Color(hex))
-                                .border(
-                                    width = if (selectedAccent == hex) 2.5.dp else 0.dp,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    shape = CircleShape,
-                                )
                                 .clickable { selectedAccent = hex },
-                        )
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(hex))
+                                    .border(
+                                        width = if (selectedAccent == hex) 2.5.dp else 0.dp,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        shape = CircleShape,
+                                    ),
+                            )
+                        }
                     }
                 }
             }
@@ -651,12 +742,12 @@ private fun CreateProfileDialog(
                 enabled = name.isNotBlank(),
                 shape = RoundedCornerShape(10.dp),
             ) {
-                Text("Save Profile")
+                Text(stringResource(R.string.action_save_profile))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.action_cancel))
             }
         },
     )

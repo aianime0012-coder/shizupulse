@@ -11,9 +11,11 @@ import android.net.Uri
 import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.shizu.power.R
 import com.shizu.power.data.PowerProfileCodec
 import com.shizu.power.data.ProfileRepository
 import com.shizu.power.engine.ApplyReport
+import com.shizu.power.engine.EngineActionKind
 import com.shizu.power.engine.ShizuEngine
 import com.shizu.power.model.AppPowerItem
 import com.shizu.power.model.CurrentDeviceTweaks
@@ -28,29 +30,38 @@ import com.shizu.power.shizuku.CommandLogEntry
 import com.shizu.power.shizuku.ShizukuConnectionState
 import com.shizu.power.shizuku.ShizukuManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.util.UUID
 
 data class ShizuUiState(
     val shizuku: ShizukuConnectionState = ShizukuConnectionState(),
-    val profiles: List<PowerProfile> = emptyList(),
+    val profiles: List<PowerProfile> = PresetProfiles.all,
     val activeProfileId: String? = null,
     val hasSnapshot: Boolean = false,
     val telemetry: DeviceTelemetry? = null,
-    val capabilities: DeviceCapabilities = DeviceCapabilities(),
+    val capabilities: DeviceCapabilities = DeviceCapabilities(
+        fixedPerformanceSupported = Build.VERSION.SDK_INT >= 30
+    ),
     val currentTweaks: CurrentDeviceTweaks = CurrentDeviceTweaks(),
     val isBusy: Boolean = false,
+    val isLoadingApps: Boolean = true,
     val apps: List<AppPowerItem> = emptyList(),
     val appSearchQuery: String = "",
     val logs: List<CommandLogEntry> = emptyList(),
@@ -62,17 +73,14 @@ class ShizuViewModel(application: Application) : AndroidViewModel(application) {
     private val engine = ShizuEngine(shizukuManager)
     val repository = ProfileRepository(application.applicationContext)
 
-    private val _uiState = MutableStateFlow(
-        ShizuUiState(
-            profiles = repository.loadAllProfiles(),
-            activeProfileId = repository.getActiveProfileId(),
-            hasSnapshot = repository.hasOriginalSnapshot(),
-        )
-    )
+    private val actionMutex = Mutex()
+    private var busyCounter = 0
+
+    private val _uiState = MutableStateFlow(ShizuUiState())
     val uiState: StateFlow<ShizuUiState> = _uiState.asStateFlow()
 
-    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
-    val messages: SharedFlow<String> = _messages.asSharedFlow()
+    private val _messages = Channel<String>(Channel.BUFFERED)
+    val messages: Flow<String> = _messages.receiveAsFlow()
 
     private val _darkTheme = MutableStateFlow(repository.getDarkTheme())
     val darkTheme: StateFlow<Boolean> = _darkTheme.asStateFlow()
@@ -83,18 +91,36 @@ class ShizuViewModel(application: Application) : AndroidViewModel(application) {
     private val _autoBatteryThreshold = MutableStateFlow(repository.getAutoBatteryThreshold())
     val autoBatteryThreshold: StateFlow<Int> = _autoBatteryThreshold.asStateFlow()
 
+    private val _appLanguage = MutableStateFlow(repository.getAppLanguage())
+    val appLanguage: StateFlow<String> = _appLanguage.asStateFlow()
+
+    private val isUiForeground = MutableStateFlow(true)
+    private val appsLoaded = MutableStateFlow(false)
+    private var autoSaverTriggeredInCycle = false
+    private val pendingAppStandbyEdits = mutableSetOf<String>()
+    private val pendingGameModeEdits = mutableSetOf<String>()
+
     init {
         viewModelScope.launch {
-            shizukuManager.state.collectLatest { conn ->
+            val (profiles, activeId, hasSnap) = withContext(Dispatchers.IO) {
+                Triple(
+                    repository.loadAllProfiles(),
+                    repository.getActiveProfileId(),
+                    repository.hasOriginalSnapshot(),
+                )
+            }
+            _uiState.update {
+                it.copy(
+                    profiles = profiles,
+                    activeProfileId = activeId,
+                    hasSnapshot = hasSnap,
+                )
+            }
+        }
+
+        viewModelScope.launch {
+            shizukuManager.state.collect { conn ->
                 _uiState.update { it.copy(shizuku = conn) }
-                if (conn.isReady) {
-                    refreshDeviceState()
-                    refreshAppBuckets()
-                    while (isActive) {
-                        delay(3_000L)
-                        refreshTelemetryOnly()
-                    }
-                }
             }
         }
 
@@ -104,27 +130,85 @@ class ShizuViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
+        // Foreground-aware telemetry + initial device sync (avoids duplicate restarts on fallback -> UserService)
+        val readyFlow = shizukuManager.state.map { it.isReady }.distinctUntilChanged()
         viewModelScope.launch {
-            while (isActive) {
-                val state = _uiState.value
-                val level = state.telemetry?.batteryLevel
-                if (state.shizuku.isReady &&
-                    _autoBatterySaver.value &&
-                    level != null &&
-                    level in 1.._autoBatteryThreshold.value &&
-                    state.activeProfileId != PresetProfiles.ECO_WHISPER.id
+            combine(readyFlow, isUiForeground) { ready, fg -> ready && fg }
+                .distinctUntilChanged()
+                .collectLatest { active ->
+                    if (active) {
+                        refreshDeviceStateInternal()
+                        while (isActive) {
+                            delay(TELEMETRY_POLL_MS)
+                            refreshTelemetryOnly()
+                        }
+                    }
+                }
+        }
+
+        // Coordinate app list load + Shizuku readiness cleanly so buckets & game modes are never missed
+        viewModelScope.launch {
+            combine(readyFlow, appsLoaded) { ready, loaded -> ready && loaded }
+                .distinctUntilChanged()
+                .collectLatest { canReadApps ->
+                    if (canReadApps) {
+                        refreshAppStatesInternal()
+                    }
+                }
+        }
+
+        // Reactive Auto Battery Saver with charging guard + hysteresis latch
+        viewModelScope.launch {
+            combine(
+                _uiState.map { it.shizuku.isReady to it.telemetry }.distinctUntilChanged(),
+                _autoBatterySaver,
+                _autoBatteryThreshold,
+            ) { (ready, telemetry), enabled, threshold ->
+                Triple(ready, telemetry, enabled to threshold)
+            }.collect { (ready, telemetry, settings) ->
+                val (enabled, threshold) = settings
+                if (!ready || !enabled || telemetry == null) {
+                    if (!enabled) autoSaverTriggeredInCycle = false
+                    return@collect
+                }
+                val level = telemetry.batteryLevel
+                if (level <= 0) return@collect
+
+                if (telemetry.isCharging || level >= threshold + AUTO_SAVER_HYSTERESIS_PCT) {
+                    autoSaverTriggeredInCycle = false
+                    return@collect
+                }
+
+                if (level <= threshold && !autoSaverTriggeredInCycle &&
+                    _uiState.value.activeProfileId != PresetProfiles.ECO_WHISPER.id
                 ) {
+                    autoSaverTriggeredInCycle = true
                     applyProfile(PresetProfiles.ECO_WHISPER)
                 }
-                delay(60_000L)
             }
         }
 
         loadInstalledApps()
     }
 
+    fun setUiForeground(foreground: Boolean) {
+        isUiForeground.value = foreground
+    }
+
+    fun onResumeRefresh() {
+        shizukuManager.refreshStatus()
+        if (_uiState.value.shizuku.isReady) {
+            refreshDeviceState()
+            loadInstalledApps()
+        }
+    }
+
     fun refreshShizuku() {
         shizukuManager.refreshStatus()
+    }
+
+    fun retryShizukuBind() {
+        shizukuManager.retryServiceBind()
     }
 
     fun requestShizukuPermission() {
@@ -133,32 +217,52 @@ class ShizuViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openShizukuApp() {
         val ctx = getApplication<Application>()
-        val intent = ctx.packageManager.getLaunchIntentForPackage(ShizukuManager.SHIZUKU_PACKAGE)
+        val targetPkg = shizukuManager.detectInstalledProviderPackage() ?: ShizukuManager.SHIZUKU_PACKAGE
+        val intent = ctx.packageManager.getLaunchIntentForPackage(targetPkg)
         if (intent != null) {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             ctx.startActivity(intent)
         } else {
-            _messages.tryEmit("Shizuku is not installed on this device.")
+            _messages.trySend(localizedContext().getString(R.string.msg_shizuku_not_installed))
         }
     }
 
+    fun setAppLanguage(languageTag: String) {
+        repository.setAppLanguage(languageTag)
+        _appLanguage.value = languageTag
+    }
+
+    private fun localizedContext(): Context =
+        ProfileRepository.applyLocaleToContext(getApplication<Application>())
+
     fun refreshDeviceState() {
         viewModelScope.launch {
-            val fixedPerfSupported = _uiState.value.capabilities.fixedPerformanceSupported
-            val telemetry = engine.readTelemetry()
-            val tweaks = engine.readCurrentTweaks()
-            val caps = engine.readCapabilities(fixedPerformanceSupported = fixedPerfSupported)
-            if (tweaks != null) {
-                repository.saveOriginalSnapshotIfAbsent(tweaks)
+            withBusyIndicator {
+                actionMutex.withLock {
+                    refreshDeviceStateInternal()
+                }
             }
-            _uiState.update { state ->
-                state.copy(
-                    telemetry = telemetry ?: state.telemetry,
-                    currentTweaks = tweaks ?: state.currentTweaks,
-                    capabilities = caps ?: state.capabilities,
-                    hasSnapshot = repository.hasOriginalSnapshot(),
-                )
+        }
+    }
+
+    private suspend fun refreshDeviceStateInternal() {
+        val fixedPerfSupported = _uiState.value.capabilities.fixedPerformanceSupported
+        val telemetry = engine.readTelemetry()
+        val tweaks = engine.readCurrentTweaks()
+        val caps = engine.readCapabilities(fixedPerformanceSupported = fixedPerfSupported)
+        val isRoot = _uiState.value.shizuku.serviceUid == 0
+        if (tweaks != null) {
+            withContext(Dispatchers.IO) {
+                repository.saveOriginalSnapshotIfAbsent(tweaks, isRootShell = isRoot)
             }
+        }
+        _uiState.update { state ->
+            state.copy(
+                telemetry = telemetry ?: state.telemetry,
+                currentTweaks = tweaks ?: state.currentTweaks,
+                capabilities = caps ?: state.capabilities,
+                hasSnapshot = repository.hasOriginalSnapshot(),
+            )
         }
     }
 
@@ -167,115 +271,155 @@ class ShizuViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(telemetry = telemetry) }
     }
 
-    private fun refreshAppBuckets() {
-        viewModelScope.launch {
-            val pkgs = _uiState.value.apps.map { it.packageName }
-            if (pkgs.isEmpty()) return@launch
-            val buckets = engine.readAppStandbyBuckets(pkgs)
-            if (buckets.isEmpty()) return@launch
-            _uiState.update { state ->
-                state.copy(
-                    apps = state.apps.map { app ->
-                        val bucket = buckets[app.packageName]
-                        if (bucket != null) app.copy(standbyBucket = bucket) else app
-                    }
-                )
-            }
+    private suspend fun refreshAppStatesInternal() {
+        val snapshotApps = _uiState.value.apps
+        if (snapshotApps.isEmpty()) return
+        val pkgs = snapshotApps.map { it.packageName }
+        val gamePkgs = snapshotApps.filter { it.isGame }.map { it.packageName }
+
+        val buckets = engine.readAppStandbyBuckets(pkgs)
+        val gameModes = engine.readAppGameModes(gamePkgs)
+        if (buckets.isEmpty() && gameModes.isEmpty()) return
+
+        _uiState.update { state ->
+            state.copy(
+                apps = state.apps.map { app ->
+                    val newBucket = if (app.packageName !in pendingAppStandbyEdits) {
+                        buckets[app.packageName]
+                    } else null
+                    val newMode = if (app.packageName !in pendingGameModeEdits) {
+                        gameModes[app.packageName]
+                    } else null
+                    app.copy(
+                        standbyBucket = newBucket ?: app.standbyBucket,
+                        gameMode = newMode ?: app.gameMode,
+                    )
+                }
+            )
         }
     }
 
     fun applyProfile(profile: PowerProfile) {
         runAction {
-            ensureSnapshotCaptured()
+            if (!ensureSnapshotCaptured()) {
+                _messages.trySend(localizedContext().getString(R.string.msg_snapshot_failed))
+                return@runAction
+            }
             val caps = _uiState.value.capabilities
             val isRoot = _uiState.value.shizuku.serviceUid == 0
             val report = engine.applyProfile(profile, capabilities = caps, isRootShell = isRoot)
             handleCapabilitiesFeedback(report)
-            repository.setActiveProfileId(profile.id)
+            val newActiveId = if (report.allSucceeded) profile.id else null
+            withContext(Dispatchers.IO) {
+                repository.setActiveProfileId(newActiveId)
+            }
             val refreshed = engine.readCurrentTweaks()
             val refreshedCaps = engine.readCapabilities(
                 fixedPerformanceSupported = _uiState.value.capabilities.fixedPerformanceSupported
             )
             _uiState.update { state ->
                 state.copy(
-                    activeProfileId = profile.id,
+                    activeProfileId = newActiveId,
                     currentTweaks = refreshed ?: state.currentTweaks,
                     capabilities = refreshedCaps ?: state.capabilities,
                     hasSnapshot = repository.hasOriginalSnapshot(),
                 )
             }
-            emitReportToast(report)
+            emitReportToast(report, localizedProfileName(profile))
         }
     }
 
     fun saveCurrentAsCustomProfile(name: String, subtitle: String, accentHex: Long) {
         val trimmed = name.trim()
+        val ctx = localizedContext()
         if (trimmed.isEmpty()) {
-            _messages.tryEmit("Profile name cannot be empty.")
+            _messages.trySend(ctx.getString(R.string.msg_profile_name_empty))
             return
         }
         val profile = _uiState.value.currentTweaks.toProfile(
             id = "custom_${UUID.randomUUID().toString().take(8)}",
             name = trimmed,
-            subtitle = subtitle.ifBlank { "Custom Shizu power profile" },
+            subtitle = subtitle.ifBlank { ctx.getString(R.string.msg_custom_profile_subtitle) },
             accentHex = accentHex,
         )
-        repository.saveCustomProfile(profile)
-        repository.setActiveProfileId(profile.id)
-        _uiState.update {
-            it.copy(
-                profiles = repository.loadAllProfiles(),
-                activeProfileId = profile.id,
-            )
+        viewModelScope.launch {
+            val all = withContext(Dispatchers.IO) {
+                repository.saveCustomProfile(profile)
+                repository.setActiveProfileId(profile.id)
+                repository.loadAllProfiles()
+            }
+            _uiState.update {
+                it.copy(
+                    profiles = all,
+                    activeProfileId = profile.id,
+                )
+            }
+            _messages.trySend(ctx.getString(R.string.msg_profile_saved, profile.name))
         }
-        _messages.tryEmit("Saved custom profile '${profile.name}'.")
     }
 
     fun deleteCustomProfile(id: String) {
-        repository.deleteCustomProfile(id)
-        _uiState.update {
-            it.copy(
-                profiles = repository.loadAllProfiles(),
-                activeProfileId = repository.getActiveProfileId(),
-            )
+        viewModelScope.launch {
+            val (all, activeId) = withContext(Dispatchers.IO) {
+                repository.deleteCustomProfile(id)
+                repository.loadAllProfiles() to repository.getActiveProfileId()
+            }
+            _uiState.update {
+                it.copy(
+                    profiles = all,
+                    activeProfileId = activeId,
+                )
+            }
+            _messages.trySend(localizedContext().getString(R.string.msg_profile_removed))
         }
-        _messages.tryEmit("Profile removed.")
     }
 
     fun clearAllCustomProfiles() {
-        val customIds = _uiState.value.profiles.filter { !it.isBuiltIn }.map { it.id }
-        customIds.forEach { repository.deleteCustomProfile(it) }
-        _uiState.update {
-            it.copy(
-                profiles = repository.loadAllProfiles(),
-                activeProfileId = repository.getActiveProfileId(),
-            )
+        viewModelScope.launch {
+            val (all, activeId) = withContext(Dispatchers.IO) {
+                repository.clearAllCustomProfiles()
+                repository.loadAllProfiles() to repository.getActiveProfileId()
+            }
+            _uiState.update {
+                it.copy(
+                    profiles = all,
+                    activeProfileId = activeId,
+                )
+            }
+            _messages.trySend(localizedContext().getString(R.string.msg_profiles_cleared))
         }
-        _messages.tryEmit("All custom profiles deleted.")
     }
 
     fun restoreOriginalSnapshot() {
-        val snapshot = repository.loadOriginalSnapshot()
-        if (snapshot == null) {
-            _messages.tryEmit("No original snapshot captured yet.")
-            return
-        }
-        runAction {
-            val report = engine.applyProfile(
-                profile = snapshot,
-                capabilities = _uiState.value.capabilities,
-                isRootShell = _uiState.value.shizuku.serviceUid == 0,
-            )
-            handleCapabilitiesFeedback(report)
-            repository.setActiveProfileId(null)
-            val refreshed = engine.readCurrentTweaks()
-            _uiState.update {
-                it.copy(
-                    activeProfileId = null,
-                    currentTweaks = refreshed ?: it.currentTweaks,
-                )
+        viewModelScope.launch {
+            val snapshot = withContext(Dispatchers.IO) { repository.loadOriginalSnapshot() }
+            if (snapshot == null) {
+                _messages.trySend(localizedContext().getString(R.string.msg_no_snapshot))
+                return@launch
             }
-            emitReportToast(report)
+            runAction {
+                val report = engine.applyProfile(
+                    profile = snapshot,
+                    capabilities = _uiState.value.capabilities,
+                    isRootShell = _uiState.value.shizuku.serviceUid == 0,
+                )
+                handleCapabilitiesFeedback(report)
+                withContext(Dispatchers.IO) {
+                    repository.setActiveProfileId(null)
+                }
+                val refreshed = engine.readCurrentTweaks()
+                val refreshedCaps = engine.readCapabilities(
+                    fixedPerformanceSupported = _uiState.value.capabilities.fixedPerformanceSupported
+                )
+                _uiState.update {
+                    it.copy(
+                        activeProfileId = null,
+                        currentTweaks = refreshed ?: it.currentTweaks,
+                        capabilities = refreshedCaps ?: it.capabilities,
+                    )
+                }
+                emitReportToast(report, localizedContext().getString(R.string.snapshot_profile_name))
+            }
         }
     }
 
@@ -331,34 +475,44 @@ class ShizuViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setAppGameMode(packageName: String, mode: GameModeSetting) {
+        pendingGameModeEdits += packageName
         runAction {
-            val report = engine.setAppGameMode(packageName, mode)
-            if (report.allSucceeded) {
-                _uiState.update { state ->
-                    state.copy(
-                        apps = state.apps.map {
-                            if (it.packageName == packageName) it.copy(gameMode = mode) else it
-                        }
-                    )
+            try {
+                val report = engine.setAppGameMode(packageName, mode)
+                if (report.allSucceeded) {
+                    _uiState.update { state ->
+                        state.copy(
+                            apps = state.apps.map {
+                                if (it.packageName == packageName) it.copy(gameMode = mode) else it
+                            }
+                        )
+                    }
                 }
+                emitReportToast(report)
+            } finally {
+                pendingGameModeEdits -= packageName
             }
-            emitReportToast(report)
         }
     }
 
     fun setAppStandbyBucket(packageName: String, bucket: StandbyBucket) {
+        pendingAppStandbyEdits += packageName
         runAction {
-            val report = engine.setAppStandbyBucket(packageName, bucket)
-            if (report.allSucceeded) {
-                _uiState.update { state ->
-                    state.copy(
-                        apps = state.apps.map {
-                            if (it.packageName == packageName) it.copy(standbyBucket = bucket) else it
-                        }
-                    )
+            try {
+                val report = engine.setAppStandbyBucket(packageName, bucket)
+                if (report.allSucceeded) {
+                    _uiState.update { state ->
+                        state.copy(
+                            apps = state.apps.map {
+                                if (it.packageName == packageName) it.copy(standbyBucket = bucket) else it
+                            }
+                        )
+                    }
                 }
+                emitReportToast(report)
+            } finally {
+                pendingAppStandbyEdits -= packageName
             }
-            emitReportToast(report)
         }
     }
 
@@ -369,19 +523,25 @@ class ShizuViewModel(application: Application) : AndroidViewModel(application) {
     fun setDarkTheme(enabled: Boolean) {
         repository.setDarkTheme(enabled)
         _darkTheme.value = enabled
-        _messages.tryEmit(if (enabled) "Dark theme enabled" else "Light theme enabled")
+        val ctx = localizedContext()
+        _messages.trySend(
+            ctx.getString(if (enabled) R.string.msg_theme_dark else R.string.msg_theme_light)
+        )
     }
 
     fun setAutoBatterySaver(enabled: Boolean) {
+        autoSaverTriggeredInCycle = false
         repository.setAutoBatterySaver(enabled)
         _autoBatterySaver.value = enabled
-        _messages.tryEmit(
-            if (enabled) "Auto Battery Saver enabled (≤ ${_autoBatteryThreshold.value}%)"
-            else "Auto Battery Saver disabled"
+        val ctx = localizedContext()
+        _messages.trySend(
+            if (enabled) ctx.getString(R.string.msg_auto_saver_on, _autoBatteryThreshold.value)
+            else ctx.getString(R.string.msg_auto_saver_off)
         )
     }
 
     fun setAutoBatteryThreshold(percent: Int) {
+        autoSaverTriggeredInCycle = false
         val clamped = percent.coerceIn(5, 50)
         repository.setAutoBatteryThreshold(clamped)
         _autoBatteryThreshold.value = clamped
@@ -390,49 +550,81 @@ class ShizuViewModel(application: Application) : AndroidViewModel(application) {
     fun copyToClipboard(text: String) {
         val clipboard = getApplication<Application>().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText("shizu_export", text))
-        showMessage("Exported JSON copied to clipboard")
+        showMessage(localizedContext().getString(R.string.msg_copied_clipboard))
     }
 
     fun showMessage(message: String) {
-        _messages.tryEmit(message)
+        _messages.trySend(message)
     }
 
     fun importProfilesFromJson(json: String) {
-        val decoded = PowerProfileCodec.decodeProfiles(json)
-        if (decoded.isNotEmpty()) {
-            decoded.forEach { repository.saveCustomProfile(it) }
-            _uiState.update { it.copy(profiles = repository.loadAllProfiles()) }
-            _messages.tryEmit("Imported ${decoded.size} profile(s)")
-        } else {
-            _messages.tryEmit("No valid profiles found in JSON")
+        viewModelScope.launch {
+            val ctx = localizedContext()
+            val (decodedCount, allProfiles) = withContext(Dispatchers.IO) {
+                val decoded = PowerProfileCodec.decodeProfiles(json)
+                if (decoded.isNotEmpty()) {
+                    repository.saveCustomProfiles(decoded)
+                    decoded.size to repository.loadAllProfiles()
+                } else {
+                    0 to emptyList()
+                }
+            }
+            if (decodedCount > 0) {
+                _uiState.update { it.copy(profiles = allProfiles) }
+                _messages.trySend(ctx.getString(R.string.msg_imported_count, decodedCount))
+            } else {
+                _messages.trySend(ctx.getString(R.string.msg_import_empty))
+            }
         }
     }
 
     fun importProfilesFromUri(uri: Uri) {
         viewModelScope.launch {
+            val ctx = localizedContext()
             runCatching {
                 val json = withContext(Dispatchers.IO) {
                     getApplication<Application>().contentResolver.openInputStream(uri)?.use { stream ->
-                        stream.readBytes().decodeToString()
+                        readTextBounded(stream, MAX_IMPORT_BYTES)
                     }
                 }
-                if (json == null) {
-                    _messages.tryEmit("Failed to read selected file")
-                } else {
-                    importProfilesFromJson(json)
+                when {
+                    json == null -> _messages.trySend(ctx.getString(R.string.msg_import_read_failed))
+                    json.length > MAX_IMPORT_BYTES -> _messages.trySend(ctx.getString(R.string.msg_file_too_large))
+                    else -> importProfilesFromJson(json)
                 }
             }.onFailure { err ->
-                _messages.tryEmit("Import failed: ${err.message}")
+                _messages.trySend(ctx.getString(R.string.msg_import_error, err.message ?: ""))
             }
         }
     }
 
+    private fun readTextBounded(stream: java.io.InputStream, maxBytes: Int): String {
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val n = stream.read(buf)
+            if (n < 0) break
+            total += n
+            if (total > maxBytes) {
+                return "x".repeat(maxBytes + 1)
+            }
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray().decodeToString()
+    }
+
     private fun applySingleTweak(block: suspend () -> ApplyReport) {
         runAction {
-            ensureSnapshotCaptured()
+            if (!ensureSnapshotCaptured()) {
+                _messages.trySend(localizedContext().getString(R.string.msg_snapshot_failed))
+                return@runAction
+            }
             val report = block()
             handleCapabilitiesFeedback(report)
-            repository.setActiveProfileId(null)
+            withContext(Dispatchers.IO) {
+                repository.setActiveProfileId(null)
+            }
             val refreshed = engine.readCurrentTweaks()
             val refreshedCaps = engine.readCapabilities(
                 fixedPerformanceSupported = _uiState.value.capabilities.fixedPerformanceSupported
@@ -459,43 +651,104 @@ class ShizuViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private suspend fun ensureSnapshotCaptured() {
-        if (!repository.hasOriginalSnapshot()) {
-            engine.readCurrentTweaks()?.let { repository.saveOriginalSnapshotIfAbsent(it) }
+    private suspend fun ensureSnapshotCaptured(): Boolean {
+        if (repository.hasOriginalSnapshot()) return true
+        val tweaks = engine.readCurrentTweaks() ?: return false
+        val isRoot = _uiState.value.shizuku.serviceUid == 0
+        withContext(Dispatchers.IO) {
+            repository.saveOriginalSnapshotIfAbsent(tweaks, isRootShell = isRoot)
         }
+        return repository.hasOriginalSnapshot()
     }
 
     private fun runAction(block: suspend () -> Unit) {
         if (!_uiState.value.shizuku.isReady) {
-            _messages.tryEmit("Connect and authorize Shizuku first.")
+            _messages.trySend(localizedContext().getString(R.string.msg_connect_first))
             return
         }
         viewModelScope.launch {
-            _uiState.update { it.copy(isBusy = true) }
-            try {
-                block()
-            } finally {
-                _uiState.update { it.copy(isBusy = false) }
+            withBusyIndicator {
+                actionMutex.withLock {
+                    if (!_uiState.value.shizuku.isReady) {
+                        _messages.trySend(localizedContext().getString(R.string.msg_connect_first))
+                        return@withLock
+                    }
+                    block()
+                }
             }
         }
     }
 
-    private fun emitReportToast(report: ApplyReport) {
+    private suspend inline fun withBusyIndicator(crossinline block: suspend () -> Unit) {
+        busyCounter++
+        _uiState.update { it.copy(isBusy = true) }
+        try {
+            block()
+        } finally {
+            busyCounter = (busyCounter - 1).coerceAtLeast(0)
+            _uiState.update { it.copy(isBusy = busyCounter > 0) }
+        }
+    }
+
+    private fun localizedProfileName(profile: PowerProfile): String {
+        val ctx = localizedContext()
+        return when (profile.id) {
+            "preset_eco" -> ctx.getString(R.string.preset_eco_name)
+            "preset_balanced" -> ctx.getString(R.string.preset_balanced_name)
+            "preset_performance" -> ctx.getString(R.string.preset_perf_name)
+            "preset_gaming" -> ctx.getString(R.string.preset_gaming_name)
+            else -> profile.name
+        }
+    }
+
+    private fun emitReportToast(report: ApplyReport, overrideName: String? = null) {
+        val ctx = localizedContext()
+        val label = overrideName ?: when (report.actionKind) {
+            EngineActionKind.PROFILE -> report.profileName
+            EngineActionKind.BATTERY_SAVER -> ctx.getString(R.string.action_name_battery_saver)
+            EngineActionKind.FIXED_PERFORMANCE -> ctx.getString(R.string.action_name_fixed_perf)
+            EngineActionKind.ADAPTIVE_BATTERY -> ctx.getString(R.string.action_name_adaptive_battery)
+            EngineActionKind.REFRESH_RATE -> ctx.getString(R.string.action_name_refresh_rate)
+            EngineActionKind.ANIMATION_SCALE -> ctx.getString(R.string.action_name_anim_scale)
+            EngineActionKind.FREEZER_MODE -> ctx.getString(R.string.action_name_freezer)
+            EngineActionKind.STAY_AWAKE -> ctx.getString(R.string.action_name_stay_awake)
+            EngineActionKind.SCREEN_TIMEOUT -> ctx.getString(R.string.action_name_screen_timeout)
+            EngineActionKind.CPU_GOVERNOR -> ctx.getString(R.string.action_name_cpu_gov, report.actionArg.orEmpty())
+            EngineActionKind.CPU_MAX_FREQ -> ctx.getString(R.string.action_name_cpu_clock, report.actionArg.orEmpty())
+            EngineActionKind.TRIM_BACKGROUND -> ctx.getString(R.string.action_name_trim_bg)
+            EngineActionKind.GAME_MODE -> ctx.getString(R.string.action_name_game_mode, report.actionArg.orEmpty())
+            EngineActionKind.APP_STANDBY -> ctx.getString(R.string.action_name_standby, report.actionArg.orEmpty())
+        }
+
         if (report.allSucceeded) {
-            _messages.tryEmit("${report.profileName}: applied (${report.succeededCommands}/${report.totalCommands})")
+            _messages.trySend(
+                ctx.getString(
+                    R.string.msg_report_ok,
+                    label,
+                    report.succeededCommands,
+                    report.totalCommands,
+                )
+            )
         } else {
             val firstError = report.results.firstOrNull { !it.isSuccess }?.let { res ->
                 res.stderr.ifBlank { res.stdout }.lines().firstOrNull().orEmpty()
-            }?.ifBlank { "Some commands returned non-zero exit code" }
-                ?: "Partial failure"
-            _messages.tryEmit(
-                "${report.profileName}: ${report.succeededCommands}/${report.totalCommands} ok · $firstError"
+            }?.ifBlank { ctx.getString(R.string.msg_nonzero_exit) }
+                ?: ctx.getString(R.string.msg_nonzero_exit)
+            _messages.trySend(
+                ctx.getString(
+                    R.string.msg_report_partial,
+                    label,
+                    report.succeededCommands,
+                    report.totalCommands,
+                    firstError,
+                )
             )
         }
     }
 
     private fun loadInstalledApps() {
         viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingApps = it.apps.isEmpty()) }
             val loaded = withContext(Dispatchers.IO) {
                 val pm = getApplication<Application>().packageManager
                 val selfPkg = getApplication<Application>().packageName
@@ -506,6 +759,7 @@ class ShizuViewModel(application: Application) : AndroidViewModel(application) {
                     pm.getInstalledApplications(0)
                 }
 
+                val existingMap = _uiState.value.apps.associateBy { it.packageName }
                 packages.asSequence()
                     .filter { info ->
                         (info.flags and ApplicationInfo.FLAG_SYSTEM) == 0 &&
@@ -514,19 +768,23 @@ class ShizuViewModel(application: Application) : AndroidViewModel(application) {
                             pm.getLaunchIntentForPackage(info.packageName) != null
                     }
                     .map { info ->
+                        val existing = existingMap[info.packageName]
                         val isGame = info.category == ApplicationInfo.CATEGORY_GAME
                         AppPowerItem(
                             packageName = info.packageName,
                             label = pm.getApplicationLabel(info).toString(),
                             isGame = isGame,
+                            gameMode = existing?.gameMode ?: GameModeSetting.STANDARD,
+                            standbyBucket = existing?.standbyBucket ?: StandbyBucket.WORKING_SET,
                         )
                     }
                     .sortedWith(compareByDescending<AppPowerItem> { it.isGame }.thenBy { it.label.lowercase() })
                     .toList()
             }
-            _uiState.update { it.copy(apps = loaded) }
+            _uiState.update { it.copy(apps = loaded, isLoadingApps = false) }
+            appsLoaded.value = true
             if (_uiState.value.shizuku.isReady) {
-                refreshAppBuckets()
+                refreshAppStatesInternal()
             }
         }
     }
@@ -534,5 +792,11 @@ class ShizuViewModel(application: Application) : AndroidViewModel(application) {
     override fun onCleared() {
         super.onCleared()
         shizukuManager.destroy()
+    }
+
+    companion object {
+        private const val TELEMETRY_POLL_MS = 3_000L
+        private const val AUTO_SAVER_HYSTERESIS_PCT = 3
+        private const val MAX_IMPORT_BYTES = 1_048_576
     }
 }

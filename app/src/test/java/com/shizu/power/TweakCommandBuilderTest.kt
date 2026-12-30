@@ -2,12 +2,14 @@ package com.shizu.power
 
 import com.shizu.power.engine.ShizuEngine
 import com.shizu.power.engine.TweakCommandBuilder
+import com.shizu.power.model.ChargeSource
 import com.shizu.power.model.CpuPolicy
 import com.shizu.power.model.DeviceCapabilities
 import com.shizu.power.model.FreezerMode
 import com.shizu.power.model.GameModeSetting
 import com.shizu.power.model.PresetProfiles
 import com.shizu.power.model.StandbyBucket
+import com.shizu.power.model.ThermalStatus
 import com.shizu.power.shizuku.ShellExecutor
 import com.shizu.power.shizuku.ShellResult
 import kotlinx.coroutines.test.runTest
@@ -212,5 +214,99 @@ class TweakCommandBuilderTest {
 
         val standbyReport = engine.setAppStandbyBucket("com.example.social", StandbyBucket.RESTRICTED)
         assertTrue(standbyReport.allSucceeded)
+    }
+
+    @Test
+    fun `parseCurrentSettings ignores Infinity refresh rate and clamps timeout safely`() {
+        val raw = """
+            peak_hz=Infinity
+            min_hz=NaN
+            anim_dur=Infinity
+            timeout=2147483647
+        """.trimIndent()
+        val parsed = TweakCommandBuilder.parseCurrentSettings(raw)
+        assertNull(parsed.peakRefreshRateHz)
+        assertNull(parsed.minRefreshRateHz)
+        assertEquals(1.0f, parsed.animationScale, 0.001f)
+        assertEquals(3600, parsed.screenTimeoutSeconds)
+    }
+
+    @Test
+    fun `parseCapabilities parses alternativeRefreshRates and enforces min less than or equal peak`() {
+        val raw = """
+            ===FPS===
+            fps=120.0
+            alternativeRefreshRates=[24.0, 48.0, 60.0, 90.0, 120.0]
+        """.trimIndent()
+        val caps = TweakCommandBuilder.parseCapabilities(raw)
+        assertEquals(listOf(48, 60, 90, 120), caps.supportedRefreshRatesHz)
+
+        val cmds = TweakCommandBuilder.commandsForProfile(
+            profile = PresetProfiles.TURBO_GAMING.copy(peakRefreshRateHz = 60f, minRefreshRateHz = 120f),
+            sdkInt = 35,
+            capabilities = caps,
+        )
+        assertTrue(cmds.contains("settings put system peak_refresh_rate 60"))
+        assertTrue(cmds.contains("settings put system min_refresh_rate 60"))
+    }
+
+    @Test
+    fun `parseAppStandbyBuckets and parseAppGameModes handle am and dumpsys formats`() {
+        val bucketsRaw = """
+            com.example.a: 10
+            com.example.b=active
+            com.example.c: never
+            com.example.d=exempted
+        """.trimIndent()
+        val parsedBuckets = TweakCommandBuilder.parseAppStandbyBuckets(bucketsRaw)
+        assertEquals(StandbyBucket.ACTIVE, parsedBuckets["com.example.a"])
+        assertEquals(StandbyBucket.ACTIVE, parsedBuckets["com.example.b"])
+        assertEquals(StandbyBucket.RESTRICTED, parsedBuckets["com.example.c"])
+        assertEquals(StandbyBucket.ACTIVE, parsedBuckets["com.example.d"])
+
+        val gameDump = """
+            GameModeManagerService:
+              package: com.pubg.imobile
+                gameMode=performance
+              com.miHoYo.GenshinImpact
+                mode=3
+        """.trimIndent()
+        val parsedGames = TweakCommandBuilder.parseAppGameModes(
+            gameDump,
+            setOf("com.pubg.imobile", "com.miHoYo.GenshinImpact"),
+        )
+        assertEquals(GameModeSetting.PERFORMANCE, parsedGames["com.pubg.imobile"])
+        assertEquals(GameModeSetting.BATTERY, parsedGames["com.miHoYo.GenshinImpact"])
+    }
+
+    @Test
+    fun `parseTelemetry handles missing thermal, dock charging, and missing temp cleanly`() {
+        val raw = """
+            ===BATTERY===
+            Dock powered: true
+            level: 90
+            ===THERMAL===
+            ===MEMINFO===
+        """.trimIndent()
+        val telemetry = TweakCommandBuilder.parseTelemetry(raw)
+        assertEquals(ChargeSource.DOCK, telemetry.chargeSourceType)
+        assertEquals(ThermalStatus.UNKNOWN, telemetry.thermalStatus)
+        assertEquals(-1, telemetry.thermalSeverity)
+        assertEquals(-1f, telemetry.batteryTempC, 0.01f)
+    }
+
+    @Test
+    fun `ShizuEngine treats SecurityException on zero exit as logical failure`() = runTest {
+        val executor = ShellExecutor { cmd ->
+            ShellResult(
+                command = cmd,
+                exitCode = 0,
+                stdout = "SecurityException: Permission denial while writing setting",
+                stderr = "",
+            )
+        }
+        val engine = ShizuEngine(executor, sdkInt = 35)
+        val report = engine.applyAdaptiveBattery(true)
+        assertFalse(report.allSucceeded)
     }
 }

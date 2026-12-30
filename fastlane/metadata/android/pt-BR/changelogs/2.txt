@@ -1,0 +1,3 @@
+- Corrige travamento em "VINCULANDO..." no Android 17 / OneUI / forks do Shizuku com tempo limite, botão Tentar Novamente e fallback ShizukuRemoteProcess
+- Adiciona tradução completa para Português (Brasil) e seletor de idioma no app
+- Adiciona aviso sobre limites térmicos de carregamento (kernel/BMS vs Shizuku sem root)

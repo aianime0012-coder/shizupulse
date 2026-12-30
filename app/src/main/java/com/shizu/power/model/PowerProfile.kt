@@ -21,9 +21,15 @@ enum class StandbyBucket(val cliValue: String, val label: String) {
     RESTRICTED("restricted", "Restricted");
 
     companion object {
-        fun fromCli(raw: String?): StandbyBucket {
-            val normalized = raw?.trim()?.lowercase()
-            return entries.firstOrNull { it.cliValue == normalized } ?: WORKING_SET
+        fun fromCli(raw: String?): StandbyBucket? {
+            return when (val normalized = raw?.trim()?.lowercase()) {
+                "active", "exempted" -> ACTIVE
+                "working_set", "working" -> WORKING_SET
+                "frequent" -> FREQUENT
+                "rare" -> RARE
+                "restricted", "never" -> RESTRICTED
+                else -> entries.firstOrNull { it.cliValue == normalized }
+            }
         }
 
         fun fromNumericCode(code: Int?): StandbyBucket = when (code) {
@@ -54,6 +60,26 @@ enum class GameModeSetting(val cliValue: String, val label: String) {
     }
 }
 
+enum class ChargeSource {
+    AC_FAST,
+    USB,
+    WIRELESS,
+    DOCK,
+    BATTERY,
+    UNKNOWN,
+}
+
+enum class ThermalStatus(val severity: Int) {
+    UNKNOWN(-1),
+    COOL(0),
+    WARM(1),
+    MODERATE(2),
+    HOT(3),
+    CRITICAL(4),
+    EMERGENCY(5),
+    SHUTDOWN(6),
+}
+
 data class CpuPolicy(
     val name: String,
     val affectedCpus: String,
@@ -66,7 +92,7 @@ data class CpuPolicy(
 ) {
     val maxFreqPercent: Int
         get() = if (maxFreqKhz > 0) {
-            ((currentMaxFreqKhz.toFloat() / maxFreqKhz) * 100f).toInt().coerceIn(20, 100)
+            ((currentMaxFreqKhz.toFloat() / maxFreqKhz) * 100f).toInt().coerceIn(50, 100)
         } else {
             100
         }
@@ -101,7 +127,7 @@ data class PowerProfile(
     val trimBackgroundOnApply: Boolean = false,
     /** Optional CPU governor (applied when Shizuku has Root UID 0 cpufreq access). */
     val cpuGovernor: String? = null,
-    /** CPU cluster max frequency cap percentage (60..100, applied when Root UID 0). */
+    /** CPU cluster max frequency cap percentage (50..100, applied when Root UID 0). */
     val cpuMaxFreqPercent: Int = 100,
 )
 
@@ -196,12 +222,14 @@ object PresetProfiles {
 
 data class DeviceTelemetry(
     val batteryLevel: Int = -1,
-    val batteryTempC: Float = 0f,
+    val batteryTempC: Float = -1f,
     val batteryVoltageMv: Int = 0,
     val isCharging: Boolean = false,
     val chargeSource: String = "Unknown",
+    val chargeSourceType: ChargeSource = ChargeSource.UNKNOWN,
     val thermalStatusLabel: String = "Unknown",
-    val thermalSeverity: Int = 0,
+    val thermalStatus: ThermalStatus = ThermalStatus.UNKNOWN,
+    val thermalSeverity: Int = -1,
     val memTotalMb: Int = 0,
     val memAvailableMb: Int = 0,
     val cpuFreqsMhz: List<Int> = emptyList(),

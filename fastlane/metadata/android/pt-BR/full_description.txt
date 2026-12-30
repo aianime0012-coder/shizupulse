@@ -1,0 +1,7 @@
+ShizuPulse é um gerenciador de desempenho e energia de código aberto para Android com Shizuku e Jetpack Compose — sem exigir root (com ajustes extras de CPU quando executado em modo root).
+
+Recursos:
+- Perfis com um toque: Eco Whisper, Diário Equilibrado, Performance Pro, Turbo Jogos, perfis personalizados e restauração de snapshot original.
+- Ajustes do sistema: Economia de Bateria, Modo Desempenho Fixo, Bateria Adaptável, taxa de atualização, escalas de animação, congelador de apps em cache, manter tela ativa e tempo limite.
+- Otimizador por app: Modo de Jogo e grupos de espera em segundo plano (Standby Buckets) por aplicativo.
+- Telemetria ao vivo: nível e temperatura da bateria, status térmico, uso de RAM e clocks de CPU, além de console com histórico de comandos Shizuku.

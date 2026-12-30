@@ -42,8 +42,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.shizu.power.R
+import com.shizu.power.model.FreezerMode
 import com.shizu.power.model.PowerProfile
 import com.shizu.power.ui.theme.ShizuColors
 
@@ -60,13 +64,27 @@ fun PresetAdapter(
 ) {
     val rawAccent = Color(profile.accentHex)
     val isLight = MaterialTheme.colorScheme.surface.luminance() > 0.5f
-    val accent = if (isLight) lerp(rawAccent, Color(0xFF0B1018), 0.36f) else rawAccent
+    val accent = if (isLight) lerp(rawAccent, Color(0xFF061018), 0.52f) else rawAccent
     val icon = when (profile.id) {
         "preset_eco" -> Icons.Rounded.Eco
         "preset_balanced" -> Icons.Rounded.Balance
         "preset_performance" -> Icons.Rounded.Speed
         "preset_gaming" -> Icons.Rounded.SportsEsports
         else -> Icons.Rounded.AutoAwesome
+    }
+    val displayName = when (profile.id) {
+        "preset_eco" -> stringResource(R.string.preset_eco_name)
+        "preset_balanced" -> stringResource(R.string.preset_balanced_name)
+        "preset_performance" -> stringResource(R.string.preset_perf_name)
+        "preset_gaming" -> stringResource(R.string.preset_gaming_name)
+        else -> profile.name
+    }
+    val displaySubtitle = when (profile.id) {
+        "preset_eco" -> stringResource(R.string.preset_eco_sub)
+        "preset_balanced" -> stringResource(R.string.preset_balanced_sub)
+        "preset_performance" -> stringResource(R.string.preset_perf_sub)
+        "preset_gaming" -> stringResource(R.string.preset_gaming_sub)
+        else -> profile.subtitle
     }
 
     Card(
@@ -122,20 +140,24 @@ fun PresetAdapter(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = profile.name,
+                                text = displayName,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f, fill = false),
                             )
                             if (isActive) {
                                 Surface(
-                                    color = accent.copy(alpha = 0.2f),
+                                    color = accent.copy(alpha = if (isLight) 0.14f else 0.2f),
                                     shape = CircleShape,
                                 ) {
                                     Text(
-                                        text = "ACTIVE",
+                                        text = stringResource(R.string.badge_active),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
                                         color = accent,
                                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                                     )
@@ -143,7 +165,7 @@ fun PresetAdapter(
                             }
                         }
                         Text(
-                            text = profile.subtitle,
+                            text = displaySubtitle,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -154,7 +176,7 @@ fun PresetAdapter(
                     IconButton(onClick = onDelete) {
                         Icon(
                             imageVector = Icons.Rounded.DeleteOutline,
-                            contentDescription = "Delete profile",
+                            contentDescription = stringResource(R.string.cd_delete_profile),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -166,7 +188,9 @@ fun PresetAdapter(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 ProfileSpecPill(
-                    text = if (profile.batterySaverEnabled) "Saver ON" else "Saver OFF",
+                    text = stringResource(
+                        if (profile.batterySaverEnabled) R.string.spec_saver_on else R.string.spec_saver_off
+                    ),
                     highlight = profile.batterySaverEnabled,
                     accent = accent,
                 )
@@ -179,16 +203,24 @@ fun PresetAdapter(
                 ProfileSpecPill(
                     text = when {
                         effMin != null && effPeak != null -> "$effMin–$effPeak Hz"
-                        effPeak != null -> "Peak $effPeak Hz"
-                        else -> "Auto Hz"
+                        effPeak != null -> stringResource(R.string.spec_peak_hz, effPeak)
+                        else -> stringResource(R.string.spec_auto_hz)
                     },
                 )
                 if (showCpuTags) {
-                    profile.cpuGovernor?.let { ProfileSpecPill(text = "Gov $it") }
-                    ProfileSpecPill(text = "CPU ${profile.cpuMaxFreqPercent}%")
+                    profile.cpuGovernor?.let { ProfileSpecPill(text = stringResource(R.string.spec_gov, it)) }
+                    ProfileSpecPill(text = stringResource(R.string.spec_cpu, profile.cpuMaxFreqPercent))
                 }
-                ProfileSpecPill(text = "Anim ${profile.animationScale}x")
-                ProfileSpecPill(text = "Freezer ${profile.freezerMode.settingValue}")
+                val animFormatted = String.format(java.util.Locale.getDefault(), "%.2f", profile.animationScale)
+                    .trimEnd('0')
+                    .trimEnd('.', ',')
+                ProfileSpecPill(text = stringResource(R.string.spec_anim, animFormatted))
+                val freezerLabel = when (profile.freezerMode) {
+                    FreezerMode.DEFAULT -> stringResource(R.string.freezer_default)
+                    FreezerMode.ENABLED -> stringResource(R.string.freezer_enabled)
+                    FreezerMode.DISABLED -> stringResource(R.string.freezer_disabled)
+                }
+                ProfileSpecPill(text = stringResource(R.string.spec_freezer, freezerLabel))
             }
 
             Button(
@@ -204,11 +236,11 @@ fun PresetAdapter(
                 if (isActive) {
                     Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Active · Re-apply", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.action_reapply), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 } else {
                     Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(5.dp))
-                    Text("Activate ${profile.name}", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.action_activate_profile, displayName), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

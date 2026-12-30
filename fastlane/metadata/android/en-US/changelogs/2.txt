@@ -1,0 +1,3 @@
+- Fix stuck "BINDING..." state on Android 17 / OneUI / Shizuku forks with bind timeout watchdog, retry button, onResume refresh, and ShizukuRemoteProcess fallback
+- Add Brazilian Portuguese (pt-BR) localization and in-app language switcher
+- Add Charging Thermal Limits notice clarifying UID 2000 vs kernel BMS limits
