@@ -47,10 +47,11 @@ jobs:
             "$APKSIGNER" sign \
               --ks release.jks \
               --ks-pass env:KEYSTORE_PASSWORD \
-              --ks-key-pass env:KEY_PASSWORD \
+              --key-pass env:KEY_PASSWORD \
               --key-alias "$KEY_ALIAS" \
               --out "app/build/outputs/apk/release/ShizuPulse-${GITHUB_REF_NAME}.apk" \
               app/build/outputs/apk/release/app-release-unsigned.apk
+            "$APKSIGNER" verify --print-certs "app/build/outputs/apk/release/ShizuPulse-${GITHUB_REF_NAME}.apk"
             rm -f release.jks
           else
             cp app/build/outputs/apk/release/app-release-unsigned.apk \
